@@ -7,8 +7,11 @@ painel do líder lê dessa planilha.
 
 ## Arquivos
 
-- `index.html` — aplicativo completo, arquivo único, mobile-first.
-  É o arquivo que vai para o GitHub Pages.
+- `index.html` — aplicativo completo, mobile-first. Vai para o GitHub Pages.
+- `manifest.webmanifest`, `sw.js`, `icon-192.png`, `icon-512.png` e
+  `apple-touch-icon.png` — permitem instalar o aplicativo com ícone próprio
+  na tela inicial/área de trabalho e abrir a tela sem internet. Também vão
+  para o GitHub Pages, junto do `index.html`.
 - `apps-script/Code.gs` — backend. Vai colado no Apps Script vinculado à
   planilha. **Não** vai para o GitHub.
 - `README.md` — este passo a passo.
@@ -78,8 +81,9 @@ pecas1, pecas2, totalCiclos, atualizadoEm`
 ## Passo 4 — Publicar o HTML no GitHub Pages
 
 1. Crie um repositório novo no GitHub, por exemplo `gestao-robos-solda`.
-2. Envie o `index.html` para a raiz do repositório (branch `main`).
-   Não envie o `Code.gs` com o PIN.
+2. Envie o `index.html`, o `manifest.webmanifest`, o `sw.js` e os ícones
+   (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png`) para a raiz do
+   repositório (branch `main`). Não envie o `Code.gs` com o PIN.
 3. No repositório: **Settings → Pages → Build and deployment**:
    - Source: **Deploy from a branch**
    - Branch: `main` / `/ (root)` → **Save**

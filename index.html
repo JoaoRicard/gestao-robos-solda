@@ -7,6 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Robôs Solda">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Gestão de Máquinas e Robôs de Solda</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230f4c81'/%3E%3Ctext x='50' y='66' font-size='48' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3ERS%3C/text%3E%3C/svg%3E">
 <style>
@@ -369,6 +371,16 @@ async function testarConexao(){config.apiUrl=$("cfgUrl").value.trim();config.pin
  $("cfgUrl").value=config.apiUrl||"";$("cfgPin").value=config.pin||"";$("cfgOperador").value=config.operador||"";$("operador").value=config.operador||"";
  montarHoras();montarTeclas();preencherMaquinas();atualizarCiclos();atualizarStatusSync();renderPainel();renderHistorico();gerarRelatorio();
  if(config.apiUrl)sincronizar(false)})();
+</script>
+<script>
+/* Permite instalar o aplicativo (ícone na tela inicial/área de trabalho)
+   e abrir a tela mesmo sem internet. A sincronização continua precisando
+   de conexão. Em arquivo local (file://) o registro é ignorado. */
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){
+  window.addEventListener("load",function(){
+    navigator.serviceWorker.register("sw.js").catch(function(){});
+  });
+}
 </script>
 </body>
 </html>
