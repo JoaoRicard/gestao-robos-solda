@@ -145,7 +145,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px
 
 <!-- HISTÓRICO -->
 <section id="aba-historico" class="aba"><div class="card"><h2>Histórico</h2>
-  <div class="grid"><div><label>Data</label><input type="date" id="histData" onchange="renderHistorico()"></div>
+  <div class="grid"><div><label>Data (vazio = todas)</label><input type="date" id="histData" onchange="renderHistorico()"></div>
   <div><label>Máquina</label><select id="histMaquina" onchange="renderHistorico()"><option value="">Todas</option></select></div></div>
   <div id="historico" style="margin-top:12px"></div></div>
 </section>
@@ -193,9 +193,37 @@ const hoje=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth(
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,9);
 const num=v=>{const n=Number(String(v??"").replace(",","."));return isFinite(n)?n:0};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* Normalização: a planilha pode devolver data como Date/ISO/serial,
+   números como texto e booleanos como "TRUE"/"FALSE". Sem normalizar,
+   o filtro de data (yyyy-MM-dd) excluía o registro do Histórico/Painel. */
+const bool=v=>v===true||v===1||["true","sim","1","verdadeiro"].includes(String(v??"").trim().toLowerCase());
+function normalizarData(v){
+ if(v instanceof Date&&!isNaN(v))return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0");
+ if(typeof v==="number"&&v>20000){const d=new Date(Date.UTC(1899,11,30)+Math.floor(v)*86400000);return d.toISOString().slice(0,10)}
+ const s=String(v??"").trim();
+ let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[1]+"-"+m[2]+"-"+m[3];
+ m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);if(m)return m[3]+"-"+m[2]+"-"+m[1];
+ const d=new Date(s);return isNaN(d)?s:normalizarData(d)}
+function normalizarRegistro(r){r=r||{};const hora=num(r.hora);const o=Object.assign({},r,{
+ id:String(r.id||""),data:normalizarData(r.data),hora:hora,
+ extra:r.extra===undefined||r.extra===""?hora>=16:bool(r.extra),
+ maquinaId:String(r.maquinaId||"")});
+ ["meta","produzidas","retrabalho","refugo","paradaMin","pecasPorCiclo","ciclos1","ciclos2","pecas1","pecas2","totalCiclos"]
+  .forEach(c=>o[c]=num(r[c]));return o}
+function normalizarMaquina(m){m=m||{};return Object.assign({},m,{
+ id:String(m.id||""),nome:String(m.nome||""),tipo:String(m.tipo||"Motoman"),
+ ativo:m.ativo===undefined||m.ativo===""?true:bool(m.ativo)})}
+/* Mescla por id preferindo o servidor, sem apagar o que só existe local. */
+function mesclarPorId(locais,servidor,normalizar){
+ const mapa=new Map();
+ (Array.isArray(locais)?locais:[]).map(normalizar).forEach(x=>{if(x.id)mapa.set(x.id,x)});
+ (Array.isArray(servidor)?servidor:[]).map(normalizar).forEach(x=>{if(x.id)mapa.set(x.id,x)});
+ return Array.from(mapa.values())}
+function lerListaLocal(chave,normalizar){try{const v=JSON.parse(localStorage.getItem(chave)||"[]");
+ return(Array.isArray(v)?v:[]).map(normalizar).filter(x=>x.id)}catch(_){return[]}}
 let config=JSON.parse(localStorage.getItem("grs_config")||"{}");
-let maquinas=JSON.parse(localStorage.getItem("grs_maquinas")||"[]");
-let registros=JSON.parse(localStorage.getItem("grs_registros")||"[]");
+let maquinas=lerListaLocal("grs_maquinas",normalizarMaquina);
+let registros=lerListaLocal("grs_registros",normalizarRegistro);
 let horaSel=null, ciclosAplicados=null, calcExpr="", calcResultado=0;
 function salvarLocal(){localStorage.setItem("grs_maquinas",JSON.stringify(maquinas));localStorage.setItem("grs_registros",JSON.stringify(registros));localStorage.setItem("grs_config",JSON.stringify(config))}
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";setTimeout(()=>t.style.display="none",3600)}
@@ -210,7 +238,7 @@ function selecionarHora(h){horaSel=h;document.querySelectorAll(".horas button").
 function preencherMaquinas(){maquinas.sort(ordenacaoNatural);const opts=maquinas.filter(m=>m.ativo!==false).map(m=>'<option value="'+esc(m.id)+'">'+esc(m.nome)+" · "+esc(m.tipo)+"</option>").join("");
  $("maquina").innerHTML=opts||'<option value="">Cadastre um robô na aba Máquinas</option>';
  $("relMaquina").innerHTML='<option value="">Todas</option>'+opts;$("histMaquina").innerHTML='<option value="">Todas</option>'+opts;renderMaquinas()}
-function nomeMaquina(id){const m=maquinas.find(x=>x.id===id);return m?m.nome:(id||"—")}
+function nomeMaquina(id){const m=maquinas.find(x=>String(x.id)===String(id));return m?m.nome:(id||"—")}
 function renderMaquinas(){const el=$("listaMaquinas");if(!el)return;el.innerHTML=maquinas.length?maquinas.slice().sort(ordenacaoNatural).map(m=>'<div class="item"><h3>'+esc(m.nome)+' <span class="badge">'+esc(m.tipo)+'</span>'+(m.ativo===false?' <span class="badge parada">desativada</span>':"")+'</h3><div class="linha"><button onclick="alternarMaquina(\''+m.id+'\')">'+(m.ativo===false?"Reativar":"Desativar")+"</button></div></div>").join(""):'<p class="muted">Nenhuma máquina cadastrada. Use a faixa acima, por exemplo Robô 1 até Robô 5.</p>'}
 async function cadastrarFaixa(){const de=num($("roboDe").value),ate=num($("roboAte").value),tipo=$("roboTipo").value;
  if(de<1||ate<de||ate-de>100){toast("Confira a faixa de robôs.");return}
@@ -285,7 +313,7 @@ function editarRegistro(id){const r=registros.find(x=>x.id===id);if(!r)return;ab
  const el=$("ciclosResumo");el.classList.toggle("oculto",!ciclosAplicados);el.textContent=textoCiclos(r);toast("Editando apontamento. Salve para gravar.")}
 async function excluirRegistro(id){if(!confirm("Excluir este apontamento?"))return;registros=registros.filter(r=>r.id!==id);salvarLocal();renderHistorico();renderPainel();
  await chamarApi({acao:"excluirApontamento",id});toast("Apontamento excluído.")}
-function registrosDoDia(data){return registros.filter(r=>r.data===data)}
+function registrosDoDia(data){return registros.filter(r=>normalizarData(r.data)===data)}
 function boas(r){return Math.max(0,num(r.produzidas)-num(r.retrabalho)-num(r.refugo))}
 function renderPainel(){const data=$("painelData").value||hoje(),rs=registrosDoDia(data);
  const tot=rs.reduce((a,r)=>({prod:a.prod+num(r.produzidas),boas:a.boas+boas(r),ret:a.ret+num(r.retrabalho),ref:a.ref+num(r.refugo),par:a.par+num(r.paradaMin),extra:a.extra+(r.extra?num(r.produzidas):0)}),{prod:0,boas:0,ret:0,ref:0,par:0,extra:0});
@@ -303,7 +331,7 @@ function renderPainel(){const data=$("painelData").value||hoje(),rs=registrosDoD
   const ult=mr.slice().sort((a,b)=>b.hora-a.hora)[0];const prod=mr.reduce((s,r)=>s+num(r.produzidas),0);
   return '<div class="item"><h3>'+esc(m.nome)+' <span class="badge">'+esc(m.tipo)+'</span></h3><p class="muted">'+(ult?"Último apontamento "+faixa(num(ult.hora))+" · "+prod+" peças no dia"+(ult.totalCiclos?" · "+esc(textoCiclos(ult)):""):"Sem apontamento no dia")+"</p></div>"}).join("")||'<p class="muted">Nenhuma máquina cadastrada.</p>'}
 function renderHistorico(){const data=$("histData").value,maq=$("histMaquina").value;
- let rs=registros.filter(r=>(!data||r.data===data)&&(!maq||r.maquinaId===maq)).slice().sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora)||b.hora-a.hora);
+ let rs=registros.filter(r=>(!data||normalizarData(r.data)===data)&&(!maq||String(r.maquinaId)===String(maq))).slice().sort((a,b)=>(normalizarData(b.data)+b.hora).localeCompare(normalizarData(a.data)+a.hora)||b.hora-a.hora);
  $("historico").innerHTML=rs.length?rs.map(r=>'<div class="item"><h3>'+esc(nomeMaquina(r.maquinaId))+" · "+esc(r.data)+" · "+faixa(num(r.hora))+(r.extra?' <span class="badge extra">hora extra</span>':"")+"</h3>"+
  "<p>Produzidas <b>"+num(r.produzidas)+"</b> · Boas <b>"+boas(r)+"</b> · Retrabalho "+num(r.retrabalho)+" · Refugo "+num(r.refugo)+(r.meta?" · Meta "+r.meta:"")+"</p>"+
  (r.peca?"<p>Peça: "+esc(r.peca)+"</p>":"")+(r.totalCiclos?"<p>Ciclos: "+esc(textoCiclos(r))+"</p>":"")+
@@ -353,11 +381,17 @@ async function enviarMaquina(m){if(!config.apiUrl)return false;const d=await cha
 async function sincronizar(avisar){atualizarStatusSync();if(!config.apiUrl){if(avisar)toast("Configure a URL do Apps Script na aba Config.");return false}
  $("syncStatus").textContent="Sincronizando…";
  const dm=await chamarApi({acao:"listarMaquinas"});const dr=await chamarApi({acao:"listarApontamentos"});
- if(dm&&dm.ok&&Array.isArray(dm.maquinas)&&dm.maquinas.length)maquinas=dm.maquinas;
- if(dr&&dr.ok&&Array.isArray(dr.registros))registros=dr.registros;
+ /* Nunca apaga o local: lista vazia ou falha mantém o que já está no
+    aparelho; lista com itens mescla por id, preferindo o servidor. */
+ if(dm&&dm.ok&&Array.isArray(dm.maquinas)&&dm.maquinas.length)
+  maquinas=mesclarPorId(maquinas,dm.maquinas,normalizarMaquina);
+ const carregados=(dr&&dr.ok&&Array.isArray(dr.registros))?dr.registros.length:0;
+ if(carregados)registros=mesclarPorId(registros,dr.registros,normalizarRegistro);
  const ok=!!(dm&&dm.ok&&dr&&dr.ok);salvarLocal();preencherMaquinas();renderPainel();renderHistorico();gerarRelatorio();
- $("syncStatus").textContent=ok?"Sincronizado · "+new Date().toLocaleTimeString("pt-BR"):"Falha ao sincronizar · confira URL/PIN e internet";
- if(avisar)toast(ok?"Dados atualizados da planilha.":"Falha ao sincronizar. Confira URL/PIN.");return ok}
+ $("syncStatus").textContent=ok
+  ?"Sincronizado · "+new Date().toLocaleTimeString("pt-BR")+" · "+carregados+" apontamento(s) da planilha · "+registros.length+" no aparelho"
+  :"Falha ao sincronizar · confira URL/PIN e internet · "+registros.length+" apontamento(s) mantido(s) no aparelho";
+ if(avisar)toast(ok?"Dados atualizados da planilha: "+carregados+" apontamento(s).":"Falha ao sincronizar. Confira URL/PIN.");return ok}
 async function salvarConfig(){config={apiUrl:$("cfgUrl").value.trim(),pin:$("cfgPin").value.trim(),operador:$("cfgOperador").value.trim()};
  salvarLocal();$("operador").value=config.operador||"";atualizarStatusSync();
  $("configMsg").innerHTML=config.apiUrl?'<div class="sucesso">Configuração salva neste aparelho. Sincronizando…</div>':'<div class="aviso">Sem URL: modo local/demo, sem sincronização.</div>';
@@ -367,7 +401,7 @@ async function testarConexao(){config.apiUrl=$("cfgUrl").value.trim();config.pin
  const d=await chamarApi({acao:"ping"});
  $("configMsg").innerHTML=d&&d.ok?'<div class="sucesso">Conexão OK e PIN aceito.</div>':'<div class="aviso">Falha: '+esc(d&&d.erro?d.erro:"sem resposta")+"</div>"}
 /* Início */
-(function init(){$("data").value=hoje();$("painelData").value=hoje();$("histData").value=hoje();$("relDe").value=hoje();$("relAte").value=hoje();
+(function init(){$("data").value=hoje();$("painelData").value=hoje();$("histData").value="";$("relDe").value=hoje();$("relAte").value=hoje();
  $("cfgUrl").value=config.apiUrl||"";$("cfgPin").value=config.pin||"";$("cfgOperador").value=config.operador||"";$("operador").value=config.operador||"";
  montarHoras();montarTeclas();preencherMaquinas();atualizarCiclos();atualizarStatusSync();renderPainel();renderHistorico();gerarRelatorio();
  if(config.apiUrl)sincronizar(false)})();
