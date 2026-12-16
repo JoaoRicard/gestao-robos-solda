@@ -71,7 +71,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px
 <body>
 <header>
   <h1>Gestão de Máquinas e Robôs de Solda</h1>
-  <p>Limer Stamp · Turno 6h–16h · hora extra após 16h</p>
+  <p>Limer Stamp · Seg–qui 6h–15h30 · Sex 6h–15h · Almoço 11h30–12h30 · Sáb/dom descanso, hora extra quando houver</p>
   <div id="syncStatus">Verificando sincronização…</div>
 </header>
 <main>
@@ -82,12 +82,14 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px
     <h2>Apontar produção</h2>
     <input type="hidden" id="recId">
     <div class="grid">
-      <div><label>Data</label><input type="date" id="data"></div>
+      <div><label>Data</label><input type="date" id="data" onchange="montarHoras()"></div>
       <div><label>Operador / colaborador</label><input id="operador" placeholder="Nome"></div>
     </div>
     <label>Robô / máquina</label><select id="maquina"></select>
-    <h3>Horário normal · 6h às 16h</h3><div class="horas" id="horasNormal"></div>
-    <h3>Hora extra · após as 16h</h3><div class="horas" id="horasExtra"></div>
+    <div id="avisoDescanso" class="aviso oculto">Sábado/domingo é descanso. Se houver trabalho, aponte normalmente: todas as faixas do fim de semana são hora extra.</div>
+    <h3 id="tituloNormal">Horário normal</h3><div class="horas" id="horasNormal"></div>
+    <p class="muted">Almoço das 11h30 às 12h30: a faixa das 11h vai até 11h30 e a seguinte começa às 12h30. Informe a meta dessas meias horas como combinada com o líder; o aplicativo não calcula meta proporcional sozinho.</p>
+    <h3 id="tituloExtra">Hora extra</h3><div class="horas" id="horasExtra"></div>
     <p class="muted" id="faixaSel"></p>
     <div class="grid">
       <div><label>Peça</label><input id="peca" placeholder="Ex.: PFX107/PFX108"></div>
@@ -243,9 +245,50 @@ function normalizarData(v){
  let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[1]+"-"+m[2]+"-"+m[3];
  m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);if(m)return m[3]+"-"+m[2]+"-"+m[1];
  const d=new Date(s);return isNaN(d)?s:normalizarData(d)}
+/* Novo horário de jornada a partir de 16/12/2026 (informado por João):
+   seg–qui 6h–15h30, sex 6h–15h, almoço 11h30–12h30, sáb/dom descanso
+   com hora extra quando houver (todas as faixas do fim de semana são
+   hora extra). Antes dessa data vale a regra antiga (extra após 16h),
+   para não reescrever o histórico.
+   O campo "hora" guarda o INÍCIO da faixa como número decimal:
+   11 = 11h–11h30, 12.5 = 12h30–13h, 15 = 15h–15h30 (seg–qui) e
+   15.5 = 15h30–16h30 (primeira extra seg–qui). Inteiros antigos
+   continuam válidos e o backend já grava "hora" como número.
+   ATENÇÃO backend: o Code.gs atual recalcula extra = hora>=16 ao
+   salvar; antes de publicar é preciso ele respeitar o extra enviado
+   (ou a mesma regra por dia da semana), senão sex 15h, seg–qui 15h30
+   e fim de semana voltam da planilha como não-extra. */
+const INICIO_NOVO_HORARIO="2026-12-16";
+function diaSemana(data){const d=new Date(normalizarData(data)+"T12:00:00");return isNaN(d)?1:d.getDay()}
+function fimTurno(data){const dow=diaSemana(data);if(dow===0||dow===6)return null;return dow===5?15:15.5}
+function ehExtra(data,hora){hora=num(hora);const d=normalizarData(data);
+ if(d<INICIO_NOVO_HORARIO)return hora>=16;
+ const fim=fimTurno(d);return fim===null?true:hora>=fim}
+function faixasDoDia(data){const d=normalizarData(data),dow=diaSemana(d);
+ if(d<INICIO_NOVO_HORARIO)return{normal:[6,7,8,9,10,11,12,13,14,15],extra:[16,17,18,19,20,21,22]};
+ if(dow===0||dow===6)return{normal:[],extra:[6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22]};
+ const normal=[6,7,8,9,10,11,12.5,13,14];
+ if(dow===5)return{normal,extra:[15,16,17,18,19,20,21,22]};
+ return{normal:normal.concat([15]),extra:[15.5,16.5,17.5,18.5,19.5,20.5,21.5]}}
+function fimFaixa(data,hora){hora=num(hora);const d=normalizarData(data);
+ if(d<INICIO_NOVO_HORARIO)return hora+1;
+ if(hora===11)return 11.5;
+ if(hora===12)return 12.5; /* faixa legada de 16/12 antes da adaptação */
+ if(hora===12.5)return 13;
+ if(hora===15&&diaSemana(d)>=1&&diaSemana(d)<=4)return 15.5;
+ return hora+1}
+function fmtHora(h){h=num(h);const hh=Math.floor(h),mm=Math.round((h-hh)*60);
+ return hh+"h"+(mm?String(mm).padStart(2,"0"):"")}
+function faixa(hora,data,extra){hora=num(hora);const d=data?normalizarData(data):hoje();
+ const eh=extra===undefined?ehExtra(d,hora):!!extra;
+ let txt=fmtHora(hora)+"–"+fmtHora(fimFaixa(d,hora));
+ if(d>=INICIO_NOVO_HORARIO&&hora===11)txt+=" (antes do almoço)";
+ if(d>=INICIO_NOVO_HORARIO&&hora===12.5)txt+=" (após o almoço)";
+ if(eh)txt+=" (hora extra)";
+ return txt}
 function normalizarRegistro(r){r=r||{};const hora=num(r.hora);const o=Object.assign({},r,{
  id:String(r.id||""),data:normalizarData(r.data),hora:hora,
- extra:r.extra===undefined||r.extra===""?hora>=16:bool(r.extra),
+ extra:r.extra===undefined||r.extra===""?ehExtra(normalizarData(r.data),hora):bool(r.extra),
  maquinaId:String(r.maquinaId||"")});
  ["meta","produzidas","retrabalho","refugo","paradaMin","pecasPorCiclo","ciclos1","ciclos2","pecas1","pecas2","totalCiclos"]
   .forEach(c=>o[c]=num(r[c]));return o}
@@ -268,12 +311,29 @@ function salvarLocal(){localStorage.setItem("grs_maquinas",JSON.stringify(maquin
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";setTimeout(()=>t.style.display="none",3600)}
 function ordenacaoNatural(a,b){return String(a.nome||a).localeCompare(String(b.nome||b),"pt-BR",{numeric:true,sensitivity:"base"})}
 function abrirAba(nome,btn){document.querySelectorAll(".aba").forEach(e=>e.classList.remove("ativa"));$("aba-"+nome).classList.add("ativa");document.querySelectorAll("nav button").forEach(e=>e.classList.remove("ativo"));if(btn)btn.classList.add("ativo");if(nome==="painel"){renderPainel();gerarRelatorio()}if(nome==="historico")renderHistorico();if(nome==="maquinas")renderMaquinas();window.scrollTo({top:0})}
-function faixa(h){return h+"h–"+(h+1)+"h"+(h>=16?" (hora extra)":h===15?" (até 16h)":"")}
-function montarHoras(){const n=$("horasNormal"),e=$("horasExtra");n.innerHTML="";e.innerHTML="";
- for(let h=6;h<16;h++){const b=document.createElement("button");b.textContent=h+"h";b.onclick=()=>selecionarHora(h);b.dataset.hora=h;n.appendChild(b)}
- for(let h=16;h<=22;h++){const b=document.createElement("button");b.textContent=h+"h extra";b.className="extra";b.onclick=()=>selecionarHora(h);b.dataset.hora=h;e.appendChild(b)}
- const agora=new Date().getHours();selecionarHora(agora>=6&&agora<=22?agora:6);}
-function selecionarHora(h){horaSel=h;document.querySelectorAll(".horas button").forEach(b=>b.classList.toggle("sel",Number(b.dataset.hora)===h));$("faixaSel").textContent="Faixa selecionada: "+faixa(h)}
+function montarHoras(){const data=$("data").value||hoje(),dow=diaSemana(data),fx=faixasDoDia(data);
+ const n=$("horasNormal"),e=$("horasExtra");n.innerHTML="";e.innerHTML="";
+ const fim=fimTurno(data),fds=dow===0||dow===6,antigo=normalizarData(data)<INICIO_NOVO_HORARIO;
+ $("avisoDescanso").classList.toggle("oculto",!fds||antigo);
+ $("tituloNormal").textContent=antigo?"Horário normal · 6h às 16h (regra antiga)":
+  fds?"Horário normal · sábado/domingo é descanso":
+  "Horário normal · 6h às "+fmtHora(fim)+(dow===5?" (sexta)":" (seg–qui)");
+ $("tituloExtra").textContent=antigo?"Hora extra · após as 16h (regra antiga)":
+  fds?"Hora extra · sábado/domingo, quando houver":
+  "Hora extra · após as "+fmtHora(fim);
+ fx.normal.forEach(h=>{const b=document.createElement("button");b.textContent=fmtHora(h);
+  b.onclick=()=>selecionarHora(h);b.dataset.hora=h;n.appendChild(b)});
+ fx.extra.forEach(h=>{const b=document.createElement("button");b.textContent=fmtHora(h)+" extra";
+  b.className="extra";b.onclick=()=>selecionarHora(h);b.dataset.hora=h;e.appendChild(b)});
+ const todas=fx.normal.concat(fx.extra);
+ if(horaSel!==null&&todas.includes(horaSel)){selecionarHora(horaSel);return}
+ const agora=new Date(),dec=agora.getHours()+agora.getMinutes()/60;
+ let escolha=todas.find(h=>dec>=h&&dec<fimFaixa(data,h));
+ if(escolha===undefined)escolha=dec<6?todas[0]:todas[todas.length-1];
+ selecionarHora(escolha)}
+function selecionarHora(h){horaSel=num(h);
+ document.querySelectorAll(".horas button").forEach(b=>b.classList.toggle("sel",Number(b.dataset.hora)===horaSel));
+ $("faixaSel").textContent="Faixa selecionada: "+faixa(horaSel,$("data").value||hoje())}
 function preencherMaquinas(){maquinas.sort(ordenacaoNatural);const opts=maquinas.filter(m=>m.ativo!==false).map(m=>'<option value="'+esc(m.id)+'">'+esc(m.nome)+" · "+esc(m.tipo)+"</option>").join("");
  $("maquina").innerHTML=opts||'<option value="">Cadastre um robô na aba Máquinas</option>';
  $("relMaquina").innerHTML='<option value="">Todas</option>'+opts;$("histMaquina").innerHTML='<option value="">Todas</option>'+opts;renderMaquinas()}
@@ -335,7 +395,7 @@ function limparFormulario(){$("recId").value="";["peca","meta","produzidas","obs
 async function salvarApontamento(){if(!$("maquina").value){toast("Cadastre/selecione um robô ou máquina.");return}
  if(horaSel===null){toast("Selecione a faixa de hora.");return}
  const existente=registros.find(r=>r.id===$("recId").value);
- const r={id:existente?existente.id:uid(),data:$("data").value||hoje(),hora:horaSel,extra:horaSel>=16,
+ const r={id:existente?existente.id:uid(),data:$("data").value||hoje(),hora:horaSel,extra:ehExtra($("data").value||hoje(),horaSel),
   maquinaId:$("maquina").value,maquina:nomeMaquina($("maquina").value),operador:$("operador").value.trim(),
   peca:$("peca").value.trim(),meta:num($("meta").value),produzidas:num($("produzidas").value),
   retrabalho:num($("retrabalho").value),refugo:num($("refugo").value),paradaMin:num($("paradaMin").value),
@@ -345,7 +405,7 @@ async function salvarApontamento(){if(!$("maquina").value){toast("Cadastre/selec
  salvarLocal();renderPainel();renderHistorico();
  const ok=await enviarRegistro(r);toast(ok?"Apontamento salvo e sincronizado.":"Apontamento salvo neste aparelho (sem sincronizar).");limparFormulario()}
 function editarRegistro(id){const r=registros.find(x=>x.id===id);if(!r)return;abrirAba("apontar",document.querySelector('[data-aba="apontar"]'));
- $("recId").value=r.id;$("data").value=r.data;$("operador").value=r.operador||"";$("maquina").value=r.maquinaId;selecionarHora(num(r.hora));
+ $("recId").value=r.id;$("data").value=r.data;$("operador").value=r.operador||"";$("maquina").value=r.maquinaId;montarHoras();selecionarHora(num(r.hora));
  $("peca").value=r.peca||"";$("meta").value=r.meta||"";$("produzidas").value=r.produzidas||0;$("retrabalho").value=r.retrabalho||0;
  $("refugo").value=r.refugo||0;$("paradaMin").value=r.paradaMin||0;$("paradaMotivo").value=r.paradaMotivo||"";$("obs").value=r.obs||"";
  ciclosAplicados=r.totalCiclos?{modo:r.modo,nome1:r.nome1,nome2:r.nome2,codigo1:r.codigo1,codigo2:r.codigo2,pecasPorCiclo:r.pecasPorCiclo,ciclos1:r.ciclos1,ciclos2:r.ciclos2,pecas1:r.pecas1,pecas2:r.pecas2,totalCiclos:r.totalCiclos,total:r.produzidas}:null;
@@ -416,16 +476,17 @@ function renderPainel(){const data=$("painelData").value||hoje(),rs=registrosDoD
  const tot=rs.reduce((a,r)=>({prod:a.prod+num(r.produzidas),boas:a.boas+boas(r),ret:a.ret+num(r.retrabalho),ref:a.ref+num(r.refugo),par:a.par+num(r.paradaMin),extra:a.extra+(r.extra?num(r.produzidas):0)}),{prod:0,boas:0,ret:0,ref:0,par:0,extra:0});
  $("kpis").innerHTML=[["Produzidas",tot.prod],["Peças boas",tot.boas],["Retrabalho",tot.ret],["Refugo",tot.ref],["Parada (min)",tot.par],["Hora extra (peças)",tot.extra]]
   .map(x=>'<div class="kpi"><b>'+x[1]+"</b><span>"+x[0]+"</span></div>").join("");
- const alertas=[];rs.forEach(r=>{if(r.meta&&num(r.produzidas)<num(r.meta))alertas.push(nomeMaquina(r.maquinaId)+" "+faixa(num(r.hora))+": "+r.produzidas+" abaixo da meta "+r.meta);
-  if(num(r.paradaMin)>0)alertas.push(nomeMaquina(r.maquinaId)+" "+faixa(num(r.hora))+": parada "+r.paradaMin+" min"+(r.paradaMotivo?" ("+r.paradaMotivo+")":""))});
+ const alertas=[];rs.forEach(r=>{if(r.meta&&num(r.produzidas)<num(r.meta))alertas.push(nomeMaquina(r.maquinaId)+" "+faixa(num(r.hora),r.data,r.extra)+": "+r.produzidas+" abaixo da meta "+r.meta);
+  if(num(r.paradaMin)>0)alertas.push(nomeMaquina(r.maquinaId)+" "+faixa(num(r.hora),r.data,r.extra)+": parada "+r.paradaMin+" min"+(r.paradaMotivo?" ("+r.paradaMotivo+")":""))});
  $("alertas").innerHTML=alertas.length?alertas.map(a=>'<div class="aviso" style="margin-bottom:8px">'+esc(a)+"</div>").join(""):'<p class="muted">Sem alertas no dia.</p>';
  const porHora={};rs.forEach(r=>{const h=num(r.hora);
-  if(!porHora[h])porHora[h]={produzidas:0,meta:0};
-  porHora[h].produzidas+=num(r.produzidas);porHora[h].meta+=num(r.meta)});
+  if(!porHora[h])porHora[h]={produzidas:0,meta:0,extra:false};
+  porHora[h].produzidas+=num(r.produzidas);porHora[h].meta+=num(r.meta);
+  if(r.extra)porHora[h].extra=true});
  const max=Math.max(1,...Object.values(porHora).map(g=>g.produzidas));
  $("graficoHoras").innerHTML=Object.keys(porHora).length?Object.keys(porHora).sort((a,b)=>a-b).map(h=>{
   const g=porHora[h],p=eficiencia(g.produzidas,g.meta);
-  return '<div class="barraLinha"><span>'+h+'h'+(h>=16?" extra":"")+'</span><div class="barraFundo"><div class="barra'+(h>=16?" extra":"")+'" style="width:'+Math.round(g.produzidas/max*100)+'%"></div></div>'+
+  return '<div class="barraLinha"><span>'+fmtHora(Number(h))+(g.extra?" extra":"")+'</span><div class="barraFundo"><div class="barra'+(g.extra?" extra":"")+'" style="width:'+Math.round(g.produzidas/max*100)+'%"></div></div>'+
   '<span class="horaTotal"><b>'+fmtNum(g.produzidas)+"</b> "+badgeEficiencia(p)+
   '<br><span class="muted">'+(g.meta>0?"meta "+fmtNum(g.meta):"sem meta")+"</span></span></div>"}).join("")
   :'<p class="muted">Sem produção apontada no dia.</p>';
@@ -434,10 +495,10 @@ function renderPainel(){const data=$("painelData").value||hoje(),rs=registrosDoD
  $("paradasMotivo").innerHTML=Object.keys(motivos).length?Object.entries(motivos).map(([m,v])=>"<p>"+esc(m)+": <b>"+v+" min</b></p>").join(""):'<p class="muted">Sem paradas no dia.</p>';
  $("statusMaquinas").innerHTML=maquinas.filter(m=>m.ativo!==false).slice().sort(ordenacaoNatural).map(m=>{const mr=rs.filter(r=>r.maquinaId===m.id);
   const ult=mr.slice().sort((a,b)=>b.hora-a.hora)[0];const prod=mr.reduce((s,r)=>s+num(r.produzidas),0);
-  return '<div class="item"><h3>'+esc(m.nome)+' <span class="badge">'+esc(m.tipo)+'</span></h3><p class="muted">'+(ult?"Último apontamento "+faixa(num(ult.hora))+" · "+prod+" peças no dia"+(ult.totalCiclos?" · "+esc(textoCiclos(ult)):""):"Sem apontamento no dia")+"</p></div>"}).join("")||'<p class="muted">Nenhuma máquina cadastrada.</p>'}
+  return '<div class="item"><h3>'+esc(m.nome)+' <span class="badge">'+esc(m.tipo)+'</span></h3><p class="muted">'+(ult?"Último apontamento "+faixa(num(ult.hora),ult.data,ult.extra)+" · "+prod+" peças no dia"+(ult.totalCiclos?" · "+esc(textoCiclos(ult)):""):"Sem apontamento no dia")+"</p></div>"}).join("")||'<p class="muted">Nenhuma máquina cadastrada.</p>'}
 function renderHistorico(){const data=$("histData").value,maq=$("histMaquina").value;
  let rs=registros.filter(r=>(!data||normalizarData(r.data)===data)&&(!maq||String(r.maquinaId)===String(maq))).slice().sort((a,b)=>(normalizarData(b.data)+b.hora).localeCompare(normalizarData(a.data)+a.hora)||b.hora-a.hora);
- $("historico").innerHTML=rs.length?rs.map(r=>'<div class="item"><h3>'+esc(nomeMaquina(r.maquinaId))+" · "+esc(r.data)+" · "+faixa(num(r.hora))+(r.extra?' <span class="badge extra">hora extra</span>':"")+"</h3>"+
+ $("historico").innerHTML=rs.length?rs.map(r=>'<div class="item"><h3>'+esc(nomeMaquina(r.maquinaId))+" · "+esc(r.data)+" · "+faixa(num(r.hora),r.data,false)+(r.extra?' <span class="badge extra">hora extra</span>':"")+"</h3>"+
  "<p>Produzidas <b>"+num(r.produzidas)+"</b> · Boas <b>"+boas(r)+"</b> · Retrabalho "+num(r.retrabalho)+" · Refugo "+num(r.refugo)+(r.meta?" · Meta "+r.meta:"")+"</p>"+
  (r.peca?"<p>Peça: "+esc(r.peca)+"</p>":"")+(r.totalCiclos?"<p>Ciclos: "+esc(textoCiclos(r))+"</p>":"")+
  (num(r.paradaMin)?'<p><span class="badge parada">Parada '+num(r.paradaMin)+" min</span> "+esc(r.paradaMotivo||"")+"</p>":"")+
@@ -463,7 +524,7 @@ function opcoesRelatorio(){Object.entries(REL_OPCOES).forEach(([k,id])=>{const e
  try{localStorage.setItem("grs_rel_opcoes",JSON.stringify(relOpcoes))}catch(_){}
  return relOpcoes}
 /* Sem compartilhar hora extra, a faixa também não pode dizer "(hora extra)". */
-function faixaRelatorio(h,inc){return inc.horaExtra?faixa(h):h+"h–"+(h+1)+"h"}
+function faixaRelatorio(r,inc){return faixa(num(r.hora),r.data,inc.horaExtra?!!r.extra:false)}
 function gerarRelatorio(){const{de,ate}=intervaloRelatorio(),rs=registrosRelatorio(),det=$("relTipo").value==="detalhado",inc=opcoesRelatorio();
  const tot=rs.reduce((a,r)=>({p:a.p+num(r.produzidas),meta:a.meta+num(r.meta),b:a.b+boas(r),ret:a.ret+num(r.retrabalho),ref:a.ref+num(r.refugo),par:a.par+num(r.paradaMin),ex:a.ex+(r.extra?num(r.produzidas):0)}),{p:0,meta:0,b:0,ret:0,ref:0,par:0,ex:0});
  const efRel=eficiencia(tot.p,tot.meta);
@@ -475,7 +536,7 @@ function gerarRelatorio(){const{de,ate}=intervaloRelatorio(),rs=registrosRelator
  if(linhaParadas.length)txt+="\n"+linhaParadas.join(" | ");
  if(inc.eficiencia)txt+="\nProgramado (meta): "+tot.meta+" | Eficiência: "+(efRel===null?"sem meta":Math.round(efRel)+"%");
  txt+="\n";
- if(det){txt+="\nDetalhe hora a hora:\n";rs.forEach(r=>{txt+=r.data+" "+faixaRelatorio(num(r.hora),inc)+(inc.porMaquina?" · "+nomeMaquina(r.maquinaId):"")+" · "+num(r.produzidas)+" peças"+(inc.retrabalho?" (boas "+boas(r)+", retrabalho "+num(r.retrabalho)+", refugo "+num(r.refugo)+")":"")+
+ if(det){txt+="\nDetalhe hora a hora:\n";rs.forEach(r=>{txt+=r.data+" "+faixaRelatorio(r,inc)+(inc.porMaquina?" · "+nomeMaquina(r.maquinaId):"")+" · "+num(r.produzidas)+" peças"+(inc.retrabalho?" (boas "+boas(r)+", retrabalho "+num(r.retrabalho)+", refugo "+num(r.refugo)+")":"")+
   (r.peca?" · Peça "+r.peca:"")+(inc.ciclos&&r.totalCiclos?" · Ciclos: "+textoCiclos(r):"")+(inc.paradas&&num(r.paradaMin)?" · Parada "+num(r.paradaMin)+" min "+(r.paradaMotivo||""):"")+(inc.operador&&r.operador?" · "+r.operador:"")+(inc.obs&&r.obs?" · Obs.: "+r.obs:"")+"\n"})}
  else if(inc.porMaquina){const porMaq={};rs.forEach(r=>{const n=nomeMaquina(r.maquinaId);porMaq[n]=(porMaq[n]||0)+num(r.produzidas)});
   txt+="\nPor máquina:\n"+(Object.keys(porMaq).length?Object.entries(porMaq).sort((a,b)=>a[0].localeCompare(b[0],"pt-BR",{numeric:true})).map(([n,v])=>n+": "+v+" peças").join("\n"):"Sem apontamentos.")}
@@ -489,7 +550,7 @@ function gerarCsv(){const inc=opcoesRelatorio();
  /* Colunas ligadas a um grupo sensível somem do CSV quando o grupo é
     desmarcado; com tudo marcado, o CSV é o mesmo de antes. */
  const colunas=[
-  ["data",null,r=>r.data],["hora",null,r=>r.hora],["faixa",null,r=>faixaRelatorio(num(r.hora),inc)],
+  ["data",null,r=>r.data],["hora",null,r=>r.hora],["faixa",null,r=>faixaRelatorio(r,inc)],
   ["hora_extra","horaExtra",r=>r.extra?"sim":"não"],
   ["maquina","porMaquina",r=>nomeMaquina(r.maquinaId)],
   ["operador","operador",r=>r.operador],["peca",null,r=>r.peca],
@@ -532,7 +593,8 @@ function dadosRelatorioPdf(){const{de,ate}=intervaloRelatorio(),rs=registrosRela
   totais.push(["Programado (meta)",tot.meta],["Eficiência",ef===null?"sem meta":Math.round(ef)+"%"])}
  const grupos=new Map();
  rs.forEach(r=>{let k,rot;
-  if(ag.chave==="hora"){k=String(num(r.hora)).padStart(2,"0");rot=num(r.hora)+"h"}
+  if(ag.chave==="hora"){k=String(Math.round(num(r.hora)*10)).padStart(4,"0");
+   rot=fmtHora(num(r.hora))+(inc.horaExtra&&r.extra?" extra":"")}
   else if(ag.chave==="dia"){k=r.data;rot=r.data.slice(8,10)+"/"+r.data.slice(5,7)}
   else if(ag.chave==="semana"){k=r.data.slice(0,7)+"-W"+semanaDoMes(r.data);
    rot=r.data.slice(5,7)+"/W"+semanaDoMes(r.data)}
@@ -544,7 +606,7 @@ function dadosRelatorioPdf(){const{de,ate}=intervaloRelatorio(),rs=registrosRela
   meta:inc.eficiencia?g.meta:null,
   eficiencia:inc.eficiencia?eficiencia(g.produzidas,g.meta):null}));
  let detalhe=[];
- if(det)detalhe=rs.map(r=>r.data+" "+faixaRelatorio(num(r.hora),inc)+
+ if(det)detalhe=rs.map(r=>r.data+" "+faixaRelatorio(r,inc)+
   (inc.porMaquina?" · "+nomeMaquina(r.maquinaId):"")+" · "+num(r.produzidas)+" peças"+
   (inc.retrabalho?" (boas "+boas(r)+", retrabalho "+num(r.retrabalho)+", refugo "+num(r.refugo)+")":"")+
   (r.peca?" · Peça "+r.peca:"")+(inc.ciclos&&r.totalCiclos?" · Ciclos: "+textoCiclos(r):"")+
