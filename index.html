@@ -42,8 +42,22 @@ nav button{background:none;border-radius:0;padding:10px 2px;font-size:12px;color
 .toggle{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.toggle button.sel{background:var(--azul);color:#fff}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.kpi{background:#f6f9fc;border:1px solid var(--borda);border-radius:12px;padding:12px;text-align:center}
 .kpi b{display:block;font-size:24px}.kpi span{font-size:12px;color:var(--muted);font-weight:700}
-.barraLinha{display:grid;grid-template-columns:58px 1fr 52px;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+.barraLinha{display:grid;grid-template-columns:58px 1fr 118px;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+.barraLinha .horaTotal{text-align:right;line-height:1.35}
 .barraFundo{height:18px;background:#e7eef5;border-radius:999px;overflow:hidden}.barra{height:100%;background:var(--azul);min-width:2px}.barra.extra{background:var(--extra)}
+.efBadge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap}
+.efOk{background:#137547;color:#fff}.efAlerta{background:#f2b705;color:#3d2e00}.efRuim{background:#d92d20;color:#fff}.efSem{background:#e7eef5;color:var(--muted)}
+.efDestaques{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.efDestaque{border-radius:12px;padding:12px;text-align:center;border:1px solid var(--borda)}
+.efDestaque b{display:block;font-size:30px;line-height:1.1}.efDestaque span{font-size:12px;font-weight:700}
+.efDestaque.ok{background:#e7f6ee;color:#0d5c36}.efDestaque.alerta{background:#fff4cc;color:#6b5200}.efDestaque.ruim{background:#fdeceb;color:#8f1d14}.efDestaque.sem{background:#f6f9fc;color:var(--muted)}
+.efItem{border:1px solid var(--borda);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.efItemTopo{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.efBarras{margin-top:8px;display:grid;gap:4px;font-size:12px}
+.efBarraLinha{display:grid;grid-template-columns:86px 1fr 64px;gap:8px;align-items:center}
+.efBarraFundo{height:14px;background:#e7eef5;border-radius:999px;overflow:hidden}
+.efBarraProg{height:100%;background:#0b355c;min-width:2px}.efBarraReal{height:100%;background:#7fb3d9;min-width:2px}
+@media(max-width:420px){.barraLinha{grid-template-columns:48px 1fr 104px}.efBarraLinha{grid-template-columns:76px 1fr 56px}.efDestaque b{font-size:25px}}
 .item{border:1px solid var(--borda);border-radius:12px;padding:12px;margin-bottom:10px;background:#fff}.item h3{margin:0 0 6px;font-size:15px}
 pre{white-space:pre-wrap;background:#f6f9fc;border:1px solid var(--borda);border-radius:10px;padding:12px;font-size:13px;max-height:420px;overflow:auto}
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid var(--borda);padding:8px;text-align:left}
@@ -126,6 +140,8 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px
     <div class="kpis" id="kpis" style="margin-top:12px"></div>
     <h3>Alertas</h3><div id="alertas"></div>
     <h3>Produção por hora</h3><div id="graficoHoras"></div>
+    <p class="muted">Eficiência da hora = produzidas ÷ meta total da hora. Faixas: <span class="efBadge efOk">&gt;85%</span> <span class="efBadge efAlerta">80–85%</span> <span class="efBadge efRuim">&lt;80%</span></p>
+    <h3>Eficiência do mês e das semanas</h3><div id="eficienciaPeriodo"></div>
     <h3>Paradas por motivo</h3><div id="paradasMotivo"></div>
     <h3>Status das máquinas</h3><div id="statusMaquinas"></div>
   </div>
@@ -315,6 +331,64 @@ async function excluirRegistro(id){if(!confirm("Excluir este apontamento?"))retu
  await chamarApi({acao:"excluirApontamento",id});toast("Apontamento excluído.")}
 function registrosDoDia(data){return registros.filter(r=>normalizarData(r.data)===data)}
 function boas(r){return Math.max(0,num(r.produzidas)-num(r.retrabalho)-num(r.refugo))}
+/* Eficiência = realizado ÷ programado (meta), como no relatório
+   "Eficiência Solda Robô" da Limer Stamp. Faixas TARGET do relatório:
+   verde >85%, amarelo 80–85%, vermelho <80%. Sem meta, sem %. */
+function eficiencia(realizado,programado){programado=num(programado);return programado>0?num(realizado)/programado*100:null}
+function classeEficiencia(p){return p===null?"sem":p>85?"ok":p>=80?"alerta":"ruim"}
+function badgeEficiencia(p){if(p===null)return '<span class="efBadge efSem">sem meta</span>';
+ const c=classeEficiencia(p);return '<span class="efBadge '+(c==="ok"?"efOk":c==="alerta"?"efAlerta":"efRuim")+'">'+Math.round(p)+"%</span>"}
+function somarProgramadoRealizado(lista){return lista.reduce((a,r)=>({programado:a.programado+num(r.meta),realizado:a.realizado+num(r.produzidas)}),{programado:0,realizado:0})}
+/* Semana do mês: W1 = dias 1–7, W2 = 8–14, W3 = 15–21, W4 = 22–28,
+   W5 = 29 até o fim do mês. Regra ajustável se a fábrica usar outra. */
+function semanaDoMes(data){const dia=num(String(normalizarData(data)).slice(8,10));return dia>=1?Math.min(5,Math.ceil(dia/7)):0}
+function agruparEficiencia(lista,chaveFn){const mapa={};
+ lista.forEach(r=>{const k=chaveFn(r);if(k===null||k===undefined)return;
+  if(!mapa[k])mapa[k]={programado:0,realizado:0};
+  mapa[k].programado+=num(r.meta);mapa[k].realizado+=num(r.produzidas)});
+ return mapa}
+function fmtNum(n){return num(n).toLocaleString("pt-BR")}
+function htmlEficienciaItem(rotulo,grupo,maximo){
+ const p=eficiencia(grupo.realizado,grupo.programado);
+ const larg=v=>maximo>0?Math.max(2,Math.round(num(v)/maximo*100)):2;
+ return '<div class="efItem"><div class="efItemTopo"><b>'+esc(rotulo)+"</b>"+badgeEficiencia(p)+"</div>"+
+ '<div class="efBarras">'+
+ '<div class="efBarraLinha"><span>Programado</span><div class="efBarraFundo"><div class="efBarraProg" style="width:'+larg(grupo.programado)+'%"></div></div><b style="text-align:right">'+fmtNum(grupo.programado)+"</b></div>"+
+ '<div class="efBarraLinha"><span>Realizado</span><div class="efBarraFundo"><div class="efBarraReal" style="width:'+larg(grupo.realizado)+'%"></div></div><b style="text-align:right">'+fmtNum(grupo.realizado)+"</b></div>"+
+ "</div></div>"}
+function renderEficienciaPeriodo(dataPainel){
+ const el=$("eficienciaPeriodo");if(!el)return;
+ const ano=dataPainel.slice(0,4),mes=dataPainel.slice(5,7);
+ const nomesMes=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+ const doAno=registros.filter(r=>normalizarData(r.data).slice(0,4)===ano);
+ const doMes=doAno.filter(r=>normalizarData(r.data).slice(5,7)===mes);
+ const semanaAtual=semanaDoMes(dataPainel);
+ const grupoMes=somarProgramadoRealizado(doMes);
+ const grupoSemana=somarProgramadoRealizado(doMes.filter(r=>semanaDoMes(r.data)===semanaAtual));
+ const pMes=eficiencia(grupoMes.realizado,grupoMes.programado);
+ const pSemana=eficiencia(grupoSemana.realizado,grupoSemana.programado);
+ const destaque=(rotulo,p,grupo)=>'<div class="efDestaque '+classeEficiencia(p)+'"><span>'+esc(rotulo)+"</span><b>"+
+  (p===null?"sem meta":Math.round(p)+"%")+"</b><span>"+fmtNum(grupo.realizado)+" de "+fmtNum(grupo.programado)+"</span></div>";
+ let html='<div class="efDestaques">'+
+  destaque("Eficiência da semana (W"+semanaAtual+")",pSemana,grupoSemana)+
+  destaque("Eficiência do mês ("+nomesMes[num(mes)-1]+")",pMes,grupoMes)+"</div>";
+ const porSemana=agruparEficiencia(doMes,r=>semanaDoMes(r.data));
+ const maxSemana=Math.max(1,...Object.values(porSemana).flatMap(g=>[g.programado,g.realizado]));
+ html+="<h3>Semanas de "+esc(nomesMes[num(mes)-1])+" de "+esc(ano)+"</h3>";
+ html+=[1,2,3,4,5].map(w=>htmlEficienciaItem("W"+w+(w===semanaAtual?" · semana atual":""),
+  porSemana[w]||{programado:0,realizado:0},maxSemana)).join("");
+ const porMes=agruparEficiencia(doAno,r=>num(normalizarData(r.data).slice(5,7)));
+ const mesesComDados=Object.keys(porMes).map(Number).sort((a,b)=>a-b);
+ if(!mesesComDados.includes(num(mes)))mesesComDados.push(num(mes));
+ mesesComDados.sort((a,b)=>a-b);
+ const maxMes=Math.max(1,...mesesComDados.flatMap(m=>{const g=porMes[m]||{programado:0,realizado:0};return[g.programado,g.realizado]}));
+ html+="<h3>Meses de "+esc(ano)+"</h3>";
+ html+=mesesComDados.map(m=>htmlEficienciaItem(
+  nomesMes[m-1].charAt(0).toUpperCase()+nomesMes[m-1].slice(1)+(m===num(mes)?" · mês atual":""),
+  porMes[m]||{programado:0,realizado:0},maxMes)).join("");
+ html+='<p class="muted">Programado = soma das metas apontadas; Realizado = soma das produzidas. '+
+  "Semanas do mês: W1 = dias 1–7, W2 = 8–14, W3 = 15–21, W4 = 22–28, W5 = 29 até o fim do mês.</p>";
+ el.innerHTML=html}
 function renderPainel(){const data=$("painelData").value||hoje(),rs=registrosDoDia(data);
  const tot=rs.reduce((a,r)=>({prod:a.prod+num(r.produzidas),boas:a.boas+boas(r),ret:a.ret+num(r.retrabalho),ref:a.ref+num(r.refugo),par:a.par+num(r.paradaMin),extra:a.extra+(r.extra?num(r.produzidas):0)}),{prod:0,boas:0,ret:0,ref:0,par:0,extra:0});
  $("kpis").innerHTML=[["Produzidas",tot.prod],["Peças boas",tot.boas],["Retrabalho",tot.ret],["Refugo",tot.ref],["Parada (min)",tot.par],["Hora extra (peças)",tot.extra]]
@@ -322,9 +396,17 @@ function renderPainel(){const data=$("painelData").value||hoje(),rs=registrosDoD
  const alertas=[];rs.forEach(r=>{if(r.meta&&num(r.produzidas)<num(r.meta))alertas.push(nomeMaquina(r.maquinaId)+" "+faixa(num(r.hora))+": "+r.produzidas+" abaixo da meta "+r.meta);
   if(num(r.paradaMin)>0)alertas.push(nomeMaquina(r.maquinaId)+" "+faixa(num(r.hora))+": parada "+r.paradaMin+" min"+(r.paradaMotivo?" ("+r.paradaMotivo+")":""))});
  $("alertas").innerHTML=alertas.length?alertas.map(a=>'<div class="aviso" style="margin-bottom:8px">'+esc(a)+"</div>").join(""):'<p class="muted">Sem alertas no dia.</p>';
- const porHora={};rs.forEach(r=>{porHora[r.hora]=(porHora[r.hora]||0)+num(r.produzidas)});
- const max=Math.max(1,...Object.values(porHora));
- $("graficoHoras").innerHTML=Object.keys(porHora).length?Object.keys(porHora).sort((a,b)=>a-b).map(h=>'<div class="barraLinha"><span>'+h+'h'+(h>=16?" extra":"")+'</span><div class="barraFundo"><div class="barra'+(h>=16?" extra":"")+'" style="width:'+Math.round(porHora[h]/max*100)+'%"></div></div><b>'+porHora[h]+"</b></div>").join(""):'<p class="muted">Sem produção apontada no dia.</p>';
+ const porHora={};rs.forEach(r=>{const h=num(r.hora);
+  if(!porHora[h])porHora[h]={produzidas:0,meta:0};
+  porHora[h].produzidas+=num(r.produzidas);porHora[h].meta+=num(r.meta)});
+ const max=Math.max(1,...Object.values(porHora).map(g=>g.produzidas));
+ $("graficoHoras").innerHTML=Object.keys(porHora).length?Object.keys(porHora).sort((a,b)=>a-b).map(h=>{
+  const g=porHora[h],p=eficiencia(g.produzidas,g.meta);
+  return '<div class="barraLinha"><span>'+h+'h'+(h>=16?" extra":"")+'</span><div class="barraFundo"><div class="barra'+(h>=16?" extra":"")+'" style="width:'+Math.round(g.produzidas/max*100)+'%"></div></div>'+
+  '<span class="horaTotal"><b>'+fmtNum(g.produzidas)+"</b> "+badgeEficiencia(p)+
+  '<br><span class="muted">'+(g.meta>0?"meta "+fmtNum(g.meta):"sem meta")+"</span></span></div>"}).join("")
+  :'<p class="muted">Sem produção apontada no dia.</p>';
+ renderEficienciaPeriodo(data);
  const motivos={};rs.filter(r=>num(r.paradaMin)>0).forEach(r=>{const m=r.paradaMotivo||"Sem motivo";motivos[m]=(motivos[m]||0)+num(r.paradaMin)});
  $("paradasMotivo").innerHTML=Object.keys(motivos).length?Object.entries(motivos).map(([m,v])=>"<p>"+esc(m)+": <b>"+v+" min</b></p>").join(""):'<p class="muted">Sem paradas no dia.</p>';
  $("statusMaquinas").innerHTML=maquinas.filter(m=>m.ativo!==false).slice().sort(ordenacaoNatural).map(m=>{const mr=rs.filter(r=>r.maquinaId===m.id);
@@ -347,9 +429,11 @@ function intervaloRelatorio(){const tipo=$("relPeriodo").value,base=$("painelDat
 function registrosRelatorio(){const{de,ate}=intervaloRelatorio(),maq=$("relMaquina").value;
  return registros.filter(r=>r.data>=de&&r.data<=ate&&(!maq||r.maquinaId===maq)).slice().sort((a,b)=>a.data.localeCompare(b.data)||a.hora-b.hora||nomeMaquina(a.maquinaId).localeCompare(nomeMaquina(b.maquinaId),"pt-BR",{numeric:true}))}
 function gerarRelatorio(){const{de,ate}=intervaloRelatorio(),rs=registrosRelatorio(),det=$("relTipo").value==="detalhado";
- const tot=rs.reduce((a,r)=>({p:a.p+num(r.produzidas),b:a.b+boas(r),ret:a.ret+num(r.retrabalho),ref:a.ref+num(r.refugo),par:a.par+num(r.paradaMin),ex:a.ex+(r.extra?num(r.produzidas):0)}),{p:0,b:0,ret:0,ref:0,par:0,ex:0});
+ const tot=rs.reduce((a,r)=>({p:a.p+num(r.produzidas),meta:a.meta+num(r.meta),b:a.b+boas(r),ret:a.ret+num(r.retrabalho),ref:a.ref+num(r.refugo),par:a.par+num(r.paradaMin),ex:a.ex+(r.extra?num(r.produzidas):0)}),{p:0,meta:0,b:0,ret:0,ref:0,par:0,ex:0});
+ const efRel=eficiencia(tot.p,tot.meta);
  let txt="Relatório de produção — Robôs de Solda\nPeríodo: "+de+" a "+ate+"\nMáquina: "+($("relMaquina").value?nomeMaquina($("relMaquina").value):"Todas")+
- "\nProduzidas: "+tot.p+" | Boas: "+tot.b+" | Retrabalho: "+tot.ret+" | Refugo: "+tot.ref+"\nParadas: "+tot.par+" min | Hora extra: "+tot.ex+" peças\n";
+ "\nProduzidas: "+tot.p+" | Boas: "+tot.b+" | Retrabalho: "+tot.ret+" | Refugo: "+tot.ref+"\nParadas: "+tot.par+" min | Hora extra: "+tot.ex+" peças"+
+ "\nProgramado (meta): "+tot.meta+" | Eficiência: "+(efRel===null?"sem meta":Math.round(efRel)+"%")+"\n";
  if(det){txt+="\nDetalhe hora a hora:\n";rs.forEach(r=>{txt+=r.data+" "+faixa(num(r.hora))+" · "+nomeMaquina(r.maquinaId)+" · "+num(r.produzidas)+" peças (boas "+boas(r)+", retrabalho "+num(r.retrabalho)+", refugo "+num(r.refugo)+")"+
   (r.peca?" · Peça "+r.peca:"")+(r.totalCiclos?" · Ciclos: "+textoCiclos(r):"")+(num(r.paradaMin)?" · Parada "+num(r.paradaMin)+" min "+(r.paradaMotivo||""):"")+(r.operador?" · "+r.operador:"")+"\n"})}
  else{const porMaq={};rs.forEach(r=>{const n=nomeMaquina(r.maquinaId);porMaq[n]=(porMaq[n]||0)+num(r.produzidas)});
