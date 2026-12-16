@@ -60,6 +60,10 @@ nav button{background:none;border-radius:0;padding:10px 2px;font-size:12px;color
 @media(max-width:420px){.barraLinha{grid-template-columns:48px 1fr 104px}.efBarraLinha{grid-template-columns:76px 1fr 56px}.efDestaque b{font-size:25px}}
 .item{border:1px solid var(--borda);border-radius:12px;padding:12px;margin-bottom:10px;background:#fff}.item h3{margin:0 0 6px;font-size:15px}
 pre{white-space:pre-wrap;background:#f6f9fc;border:1px solid var(--borda);border-radius:10px;padding:12px;font-size:13px;max-height:420px;overflow:auto}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin-top:4px}
+.checks label{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;margin:0;padding:9px 10px;border:1px solid var(--borda);border-radius:10px;background:#f6f9fc;cursor:pointer}
+.checks input[type=checkbox]{width:21px;height:21px;flex:0 0 auto;margin:0;accent-color:var(--azul)}
+@media(max-width:560px){.checks{grid-template-columns:1fr}}
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid var(--borda);padding:8px;text-align:left}
 .toast{position:fixed;left:12px;right:12px;bottom:76px;background:#102a43;color:#fff;padding:13px;border-radius:12px;z-index:50;display:none;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 </style>
@@ -133,6 +137,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px
 </section>
 
 <!-- PAINEL -->
+<!-- TODO (senha do líder, ainda NÃO implementada): quando a senha própria
+     do líder for implantada, ela deve restringir o Painel do líder E a
+     aba Máquinas. Colaboradores não poderão ver o painel nem cadastrar,
+     editar ou excluir máquinas. A validação deve ser fora do HTML público
+     (como o PIN da equipe no Apps Script), nunca só escondendo a tela. -->
 <section id="aba-painel" class="aba">
   <div class="card"><h2>Painel do líder</h2>
     <div class="grid"><div><label>Data</label><input type="date" id="painelData" onchange="renderPainel()"></div>
@@ -153,9 +162,23 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px
       <div><label>Até</label><input type="date" id="relAte" onchange="gerarRelatorio()"></div>
       <div><label>Tipo</label><select id="relTipo" onchange="gerarRelatorio()"><option value="resumo">Resumo</option><option value="detalhado">Detalhado hora a hora</option></select></div>
     </div>
+    <h3>O que compartilhar</h3>
+    <p class="muted">Desmarque o que for sensível para quem vai receber. Vale para o texto, o WhatsApp, o CSV e o PDF com gráfico, e a escolha fica guardada neste aparelho.</p>
+    <div class="checks">
+      <label><input type="checkbox" id="relIncEficiencia" checked onchange="gerarRelatorio()"> Compartilhar eficiência e programado (meta)</label>
+      <label><input type="checkbox" id="relIncRetrabalho" checked onchange="gerarRelatorio()"> Compartilhar retrabalho e refugo</label>
+      <label><input type="checkbox" id="relIncParadas" checked onchange="gerarRelatorio()"> Compartilhar paradas</label>
+      <label><input type="checkbox" id="relIncHoraExtra" checked onchange="gerarRelatorio()"> Compartilhar hora extra</label>
+      <label><input type="checkbox" id="relIncPorMaquina" checked onchange="gerarRelatorio()"> Compartilhar detalhamento por máquina</label>
+      <label><input type="checkbox" id="relIncCiclos" checked onchange="gerarRelatorio()"> No detalhado/CSV: compartilhar ciclos</label>
+      <label><input type="checkbox" id="relIncOperador" checked onchange="gerarRelatorio()"> No detalhado/CSV: compartilhar operador</label>
+      <label><input type="checkbox" id="relIncObs" checked onchange="gerarRelatorio()"> No detalhado/CSV: compartilhar observações</label>
+    </div>
     <h3>Prévia</h3><pre id="relPrevia"></pre>
     <div class="linha"><button class="primario" onclick="compartilharTexto()">Compartilhar</button><button onclick="copiarRelatorio()">Copiar texto (WhatsApp)</button></div>
     <div class="linha"><button onclick="compartilharCsv()">Compartilhar CSV</button><button onclick="baixarCsv()">Baixar CSV</button></div>
+    <div class="linha"><button class="primario" onclick="compartilharPdf()">Compartilhar PDF com gráfico</button><button onclick="baixarPdf()">Baixar PDF</button></div>
+    <p class="muted">Gráfico do PDF: no período Dia, barras por hora; até 31 dias, barras por dia; períodos maiores, barras por semana (W1–W5) ou por mês. O PDF respeita período, máquina, tipo e as caixas “O que compartilhar” acima.</p>
   </div>
 </section>
 
@@ -428,15 +451,33 @@ function intervaloRelatorio(){const tipo=$("relPeriodo").value,base=$("painelDat
  const de=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");return{de,ate:base}}
 function registrosRelatorio(){const{de,ate}=intervaloRelatorio(),maq=$("relMaquina").value;
  return registros.filter(r=>r.data>=de&&r.data<=ate&&(!maq||r.maquinaId===maq)).slice().sort((a,b)=>a.data.localeCompare(b.data)||a.hora-b.hora||nomeMaquina(a.maquinaId).localeCompare(nomeMaquina(b.maquinaId),"pt-BR",{numeric:true}))}
-function gerarRelatorio(){const{de,ate}=intervaloRelatorio(),rs=registrosRelatorio(),det=$("relTipo").value==="detalhado";
+/* O que compartilhar: dados sensíveis podem ficar fora do relatório.
+   Padrão tudo marcado, como antes; a escolha fica neste aparelho. */
+const REL_OPCOES={eficiencia:"relIncEficiencia",retrabalho:"relIncRetrabalho",paradas:"relIncParadas",
+ horaExtra:"relIncHoraExtra",porMaquina:"relIncPorMaquina",ciclos:"relIncCiclos",
+ operador:"relIncOperador",obs:"relIncObs"};
+let relOpcoes=(()=>{const padrao={};Object.keys(REL_OPCOES).forEach(k=>padrao[k]=true);
+ try{return Object.assign(padrao,JSON.parse(localStorage.getItem("grs_rel_opcoes")||"{}"))}catch(_){return padrao}})();
+function aplicarOpcoesRelatorio(){Object.entries(REL_OPCOES).forEach(([k,id])=>{const el=$(id);if(el)el.checked=relOpcoes[k]!==false})}
+function opcoesRelatorio(){Object.entries(REL_OPCOES).forEach(([k,id])=>{const el=$(id);if(el)relOpcoes[k]=!!el.checked});
+ try{localStorage.setItem("grs_rel_opcoes",JSON.stringify(relOpcoes))}catch(_){}
+ return relOpcoes}
+/* Sem compartilhar hora extra, a faixa também não pode dizer "(hora extra)". */
+function faixaRelatorio(h,inc){return inc.horaExtra?faixa(h):h+"h–"+(h+1)+"h"}
+function gerarRelatorio(){const{de,ate}=intervaloRelatorio(),rs=registrosRelatorio(),det=$("relTipo").value==="detalhado",inc=opcoesRelatorio();
  const tot=rs.reduce((a,r)=>({p:a.p+num(r.produzidas),meta:a.meta+num(r.meta),b:a.b+boas(r),ret:a.ret+num(r.retrabalho),ref:a.ref+num(r.refugo),par:a.par+num(r.paradaMin),ex:a.ex+(r.extra?num(r.produzidas):0)}),{p:0,meta:0,b:0,ret:0,ref:0,par:0,ex:0});
  const efRel=eficiencia(tot.p,tot.meta);
  let txt="Relatório de produção — Robôs de Solda\nPeríodo: "+de+" a "+ate+"\nMáquina: "+($("relMaquina").value?nomeMaquina($("relMaquina").value):"Todas")+
- "\nProduzidas: "+tot.p+" | Boas: "+tot.b+" | Retrabalho: "+tot.ret+" | Refugo: "+tot.ref+"\nParadas: "+tot.par+" min | Hora extra: "+tot.ex+" peças"+
- "\nProgramado (meta): "+tot.meta+" | Eficiência: "+(efRel===null?"sem meta":Math.round(efRel)+"%")+"\n";
- if(det){txt+="\nDetalhe hora a hora:\n";rs.forEach(r=>{txt+=r.data+" "+faixa(num(r.hora))+" · "+nomeMaquina(r.maquinaId)+" · "+num(r.produzidas)+" peças (boas "+boas(r)+", retrabalho "+num(r.retrabalho)+", refugo "+num(r.refugo)+")"+
-  (r.peca?" · Peça "+r.peca:"")+(r.totalCiclos?" · Ciclos: "+textoCiclos(r):"")+(num(r.paradaMin)?" · Parada "+num(r.paradaMin)+" min "+(r.paradaMotivo||""):"")+(r.operador?" · "+r.operador:"")+"\n"})}
- else{const porMaq={};rs.forEach(r=>{const n=nomeMaquina(r.maquinaId);porMaq[n]=(porMaq[n]||0)+num(r.produzidas)});
+ /* "Boas" sai junto com retrabalho/refugo: boas = produzidas − retrabalho
+    − refugo, então mostrar boas entregaria a soma dos dois. */
+ "\nProduzidas: "+tot.p+(inc.retrabalho?" | Boas: "+tot.b+" | Retrabalho: "+tot.ret+" | Refugo: "+tot.ref:"");
+ const linhaParadas=[inc.paradas?"Paradas: "+tot.par+" min":null,inc.horaExtra?"Hora extra: "+tot.ex+" peças":null].filter(Boolean);
+ if(linhaParadas.length)txt+="\n"+linhaParadas.join(" | ");
+ if(inc.eficiencia)txt+="\nProgramado (meta): "+tot.meta+" | Eficiência: "+(efRel===null?"sem meta":Math.round(efRel)+"%");
+ txt+="\n";
+ if(det){txt+="\nDetalhe hora a hora:\n";rs.forEach(r=>{txt+=r.data+" "+faixaRelatorio(num(r.hora),inc)+(inc.porMaquina?" · "+nomeMaquina(r.maquinaId):"")+" · "+num(r.produzidas)+" peças"+(inc.retrabalho?" (boas "+boas(r)+", retrabalho "+num(r.retrabalho)+", refugo "+num(r.refugo)+")":"")+
+  (r.peca?" · Peça "+r.peca:"")+(inc.ciclos&&r.totalCiclos?" · Ciclos: "+textoCiclos(r):"")+(inc.paradas&&num(r.paradaMin)?" · Parada "+num(r.paradaMin)+" min "+(r.paradaMotivo||""):"")+(inc.operador&&r.operador?" · "+r.operador:"")+(inc.obs&&r.obs?" · Obs.: "+r.obs:"")+"\n"})}
+ else if(inc.porMaquina){const porMaq={};rs.forEach(r=>{const n=nomeMaquina(r.maquinaId);porMaq[n]=(porMaq[n]||0)+num(r.produzidas)});
   txt+="\nPor máquina:\n"+(Object.keys(porMaq).length?Object.entries(porMaq).sort((a,b)=>a[0].localeCompare(b[0],"pt-BR",{numeric:true})).map(([n,v])=>n+": "+v+" peças").join("\n"):"Sem apontamentos.")}
  $("relPrevia").textContent=txt;return txt}
 async function compartilharTexto(){const txt=gerarRelatorio();
@@ -444,14 +485,180 @@ async function compartilharTexto(){const txt=gerarRelatorio();
  copiarRelatorio()}
 async function copiarRelatorio(){const txt=gerarRelatorio();try{await navigator.clipboard.writeText(txt);toast("Relatório copiado. Cole no WhatsApp.")}
  catch(_){toast("Não foi possível copiar automaticamente; selecione o texto da prévia.")}}
-function gerarCsv(){const cab=["data","hora","faixa","hora_extra","maquina","operador","peca","meta","produzidas","boas","retrabalho","refugo","parada_min","parada_motivo","lado1","codigo1","ciclos1","pecas1","lado2","codigo2","ciclos2","pecas2","pecas_por_ciclo","total_ciclos","observacao"];
+function gerarCsv(){const inc=opcoesRelatorio();
+ /* Colunas ligadas a um grupo sensível somem do CSV quando o grupo é
+    desmarcado; com tudo marcado, o CSV é o mesmo de antes. */
+ const colunas=[
+  ["data",null,r=>r.data],["hora",null,r=>r.hora],["faixa",null,r=>faixaRelatorio(num(r.hora),inc)],
+  ["hora_extra","horaExtra",r=>r.extra?"sim":"não"],
+  ["maquina","porMaquina",r=>nomeMaquina(r.maquinaId)],
+  ["operador","operador",r=>r.operador],["peca",null,r=>r.peca],
+  ["meta","eficiencia",r=>r.meta],["produzidas",null,r=>r.produzidas],["boas","retrabalho",r=>boas(r)],
+  ["retrabalho","retrabalho",r=>r.retrabalho],["refugo","retrabalho",r=>r.refugo],
+  ["parada_min","paradas",r=>r.paradaMin],["parada_motivo","paradas",r=>r.paradaMotivo],
+  ["lado1","ciclos",r=>r.nome1],["codigo1","ciclos",r=>r.codigo1],["ciclos1","ciclos",r=>r.ciclos1],
+  ["pecas1","ciclos",r=>r.pecas1],["lado2","ciclos",r=>r.nome2],["codigo2","ciclos",r=>r.codigo2],
+  ["ciclos2","ciclos",r=>r.ciclos2],["pecas2","ciclos",r=>r.pecas2],
+  ["pecas_por_ciclo","ciclos",r=>r.pecasPorCiclo],["total_ciclos","ciclos",r=>r.totalCiclos],
+  ["observacao","obs",r=>r.obs]
+ ].filter(c=>!c[1]||inc[c[1]]);
  const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
- return[cab.join(";")].concat(registrosRelatorio().map(r=>[r.data,r.hora,faixa(num(r.hora)),r.extra?"sim":"não",nomeMaquina(r.maquinaId),r.operador,r.peca,r.meta,r.produzidas,boas(r),r.retrabalho,r.refugo,r.paradaMin,r.paradaMotivo,r.nome1,r.codigo1,r.ciclos1,r.pecas1,r.nome2,r.codigo2,r.ciclos2,r.pecas2,r.pecasPorCiclo,r.totalCiclos,r.obs].map(q).join(";"))).join("\n")}
+ return[colunas.map(c=>c[0]).join(";")].concat(registrosRelatorio().map(r=>colunas.map(c=>q(c[2](r))).join(";"))).join("\n")}
 function baixarCsv(){const blob=new Blob(["\ufeff"+gerarCsv()],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");
  a.href=URL.createObjectURL(blob);a.download="relatorio-producao.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 async function compartilharCsv(){const arquivo=new File(["\ufeff"+gerarCsv()],"relatorio-producao.csv",{type:"text/csv"});
  if(navigator.canShare&&navigator.canShare({files:[arquivo]})){try{await navigator.share({title:"Relatório de produção",files:[arquivo]});return}catch(e){if(e.name==="AbortError")return}}
  baixarCsv();toast("Compartilhamento de arquivo não disponível; CSV baixado.")}
+/* PDF com gráfico de barras, gerado no próprio aparelho, sem biblioteca:
+   desenha a página A4 em canvas, exporta JPEG e monta um PDF simples.
+   Respeita período, máquina, tipo e as caixas "O que compartilhar":
+   dado desmarcado não entra nos totais, nas barras nem no detalhe. */
+function agregacaoPdf(de,ate){
+ const dias=Math.round((new Date(ate+"T12:00:00")-new Date(de+"T12:00:00"))/86400000)+1;
+ if(dias<=1)return{chave:"hora",rotulo:"Barras por hora"};
+ if(dias<=31)return{chave:"dia",rotulo:"Barras por dia"};
+ if(dias<=92)return{chave:"semana",rotulo:"Barras por semana (W1–W5 de cada mês)"};
+ return{chave:"mes",rotulo:"Barras por mês"}}
+function dadosRelatorioPdf(){const{de,ate}=intervaloRelatorio(),rs=registrosRelatorio(),
+ det=$("relTipo").value==="detalhado",inc=opcoesRelatorio(),ag=agregacaoPdf(de,ate);
+ const tot=rs.reduce((a,r)=>({p:a.p+num(r.produzidas),meta:a.meta+num(r.meta),b:a.b+boas(r),
+  ret:a.ret+num(r.retrabalho),ref:a.ref+num(r.refugo),par:a.par+num(r.paradaMin),
+  ex:a.ex+(r.extra?num(r.produzidas):0)}),{p:0,meta:0,b:0,ret:0,ref:0,par:0,ex:0});
+ const totais=[["Produzidas",tot.p]];
+ if(inc.retrabalho)totais.push(["Boas",tot.b],["Retrabalho",tot.ret],["Refugo",tot.ref]);
+ if(inc.paradas)totais.push(["Paradas",tot.par+" min"]);
+ if(inc.horaExtra)totais.push(["Hora extra",tot.ex+" peças"]);
+ if(inc.eficiencia){const ef=eficiencia(tot.p,tot.meta);
+  totais.push(["Programado (meta)",tot.meta],["Eficiência",ef===null?"sem meta":Math.round(ef)+"%"])}
+ const grupos=new Map();
+ rs.forEach(r=>{let k,rot;
+  if(ag.chave==="hora"){k=String(num(r.hora)).padStart(2,"0");rot=num(r.hora)+"h"}
+  else if(ag.chave==="dia"){k=r.data;rot=r.data.slice(8,10)+"/"+r.data.slice(5,7)}
+  else if(ag.chave==="semana"){k=r.data.slice(0,7)+"-W"+semanaDoMes(r.data);
+   rot=r.data.slice(5,7)+"/W"+semanaDoMes(r.data)}
+  else{k=r.data.slice(0,7);rot=r.data.slice(5,7)+"/"+r.data.slice(0,4)}
+  if(!grupos.has(k))grupos.set(k,{rotulo:rot,produzidas:0,meta:0});
+  const g=grupos.get(k);g.produzidas+=num(r.produzidas);g.meta+=num(r.meta)});
+ const barras=[...grupos.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([,g])=>({
+  rotulo:g.rotulo,produzidas:g.produzidas,
+  meta:inc.eficiencia?g.meta:null,
+  eficiencia:inc.eficiencia?eficiencia(g.produzidas,g.meta):null}));
+ let detalhe=[];
+ if(det)detalhe=rs.map(r=>r.data+" "+faixaRelatorio(num(r.hora),inc)+
+  (inc.porMaquina?" · "+nomeMaquina(r.maquinaId):"")+" · "+num(r.produzidas)+" peças"+
+  (inc.retrabalho?" (boas "+boas(r)+", retrabalho "+num(r.retrabalho)+", refugo "+num(r.refugo)+")":"")+
+  (r.peca?" · Peça "+r.peca:"")+(inc.ciclos&&r.totalCiclos?" · Ciclos: "+textoCiclos(r):"")+
+  (inc.paradas&&num(r.paradaMin)?" · Parada "+num(r.paradaMin)+" min "+(r.paradaMotivo||""):"")+
+  (inc.operador&&r.operador?" · "+r.operador:"")+(inc.obs&&r.obs?" · Obs.: "+r.obs:""));
+ else if(inc.porMaquina){const porMaq={};
+  rs.forEach(r=>{const n=nomeMaquina(r.maquinaId);porMaq[n]=(porMaq[n]||0)+num(r.produzidas)});
+  detalhe=Object.entries(porMaq).sort((a,b)=>a[0].localeCompare(b[0],"pt-BR",{numeric:true}))
+   .map(([n,v])=>n+": "+v+" peças")}
+ return{titulo:"Relatório de produção — Robôs de Solda",de,ate,
+  maquina:inc.porMaquina?($("relMaquina").value?nomeMaquina($("relMaquina").value):"Todas"):"Filtro aplicado",
+  agregacao:ag.rotulo,totais,barras,detalhe,
+  detalheTitulo:det?"Detalhe hora a hora":(inc.porMaquina?"Por máquina":""),
+  mostrarMeta:inc.eficiencia}}
+function desenharGraficoPdf(ctx,d,x,y,larg,alt){
+ const max=Math.max(1,...d.barras.map(b=>Math.max(b.produzidas,b.meta||0)));
+ const base=y+alt-46,topo=y+34,alturaUtil=base-topo;
+ ctx.strokeStyle="#9db3c8";ctx.lineWidth=2;ctx.beginPath();
+ ctx.moveTo(x,topo-8);ctx.lineTo(x,base);ctx.lineTo(x+larg,base);ctx.stroke();
+ if(!d.barras.length){ctx.fillStyle="#5a6b7a";ctx.font="30px Arial";
+  ctx.fillText("Sem apontamentos no período.",x+20,y+alt/2);return}
+ const passo=larg/d.barras.length,larBarra=Math.min(64,passo*0.34);
+ d.barras.forEach((b,i)=>{const cx=x+passo*i+passo/2;
+  if(b.meta!==null){const h=alturaUtil*b.meta/max;
+   ctx.fillStyle="#123c63";ctx.fillRect(cx-larBarra-2,base-h,larBarra,h)}
+  const hp=alturaUtil*b.produzidas/max;
+  ctx.fillStyle="#4a90c4";ctx.fillRect(b.meta!==null?cx+2:cx-larBarra/2,base-hp,larBarra,hp);
+  ctx.fillStyle="#17324a";ctx.font="bold 24px Arial";ctx.textAlign="center";
+  ctx.fillText(String(b.produzidas),cx,base-hp-10);
+  if(b.eficiencia!==null){const ef=b.eficiencia;
+   ctx.fillStyle=ef>85?"#1e7d32":ef>=80?"#9a6b00":"#b3261e";
+   ctx.fillText(Math.round(ef)+"%",cx,topo-14)}
+  ctx.fillStyle="#33475c";ctx.font="24px Arial";
+  ctx.save();ctx.translate(cx,base+14);
+  if(d.barras.length>10)ctx.rotate(-0.6);
+  ctx.textAlign=d.barras.length>10?"right":"center";
+  ctx.fillText(b.rotulo,0,22);ctx.restore();ctx.textAlign="left"});
+ ctx.font="26px Arial";ctx.fillStyle="#123c63";
+ if(d.mostrarMeta)ctx.fillRect(x,y,26,18),ctx.fillStyle="#17324a",
+  ctx.fillText("Programado (meta)",x+36,y+17),ctx.fillStyle="#4a90c4",
+  ctx.fillRect(x+330,y,26,18),ctx.fillStyle="#17324a",ctx.fillText("Realizado",x+366,y+17);
+ else ctx.fillStyle="#4a90c4",ctx.fillRect(x,y,26,18),ctx.fillStyle="#17324a",
+  ctx.fillText("Produzidas",x+36,y+17)}
+function paginasPdf(d){ /* A4 a 150 dpi: 1240 x 1754 */
+ const W=1240,H=1754,M=80,linhasPorPagina=34,paginas=[];
+ const totalPaginas=Math.max(1,Math.ceil(d.detalhe.length/linhasPorPagina));
+ for(let pg=0;pg<totalPaginas;pg++){
+  const c=document.createElement("canvas");c.width=W;c.height=H;
+  const ctx=c.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="#0d3b66";ctx.fillRect(0,0,W,120);
+  ctx.fillStyle="#ffffff";ctx.font="bold 42px Arial";ctx.fillText(d.titulo,M,76);
+  let y=185;ctx.fillStyle="#17324a";ctx.font="30px Arial";
+  ctx.fillText("Período: "+d.de+" a "+d.ate+"   ·   Máquina: "+d.maquina,M,y);y+=44;
+  ctx.fillStyle="#5a6b7a";ctx.font="27px Arial";ctx.fillText(d.agregacao,M,y);y+=54;
+  if(pg===0){ctx.fillStyle="#17324a";ctx.font="bold 30px Arial";
+   d.totais.forEach(([k,v],i)=>{const col=i%3,lin=Math.floor(i/3);
+    ctx.fillText(k+": "+v,M+col*370,y+lin*44)});
+   y+=Math.ceil(d.totais.length/3)*44+26;
+   desenharGraficoPdf(ctx,d,M,y,W-2*M,620);y+=660}
+  if(d.detalheTitulo){ctx.fillStyle="#17324a";ctx.font="bold 32px Arial";
+   ctx.fillText(d.detalheTitulo,M,y);y+=46;ctx.font="26px Arial";
+   d.detalhe.slice(pg*linhasPorPagina,(pg+1)*linhasPorPagina).forEach(l=>{
+    ctx.fillText(l.length>86?l.slice(0,85)+"…":l,M,y);y+=38})}
+  ctx.fillStyle="#5a6b7a";ctx.font="24px Arial";
+  ctx.fillText("Gerado pelo aplicativo Robôs Solda · página "+(pg+1)+" de "+totalPaginas,M,H-56);
+  paginas.push(c)}
+ return paginas}
+function montarPdfDeJpegs(imagens){ /* imagens: [{bytes:Uint8Array,largura,altura}] */
+ const enc=new TextEncoder();let partes=[],tamanho=0;const offsets=[];
+ const add=b=>{if(typeof b==="string")b=enc.encode(b);partes.push(b);tamanho+=b.length};
+ add("%PDF-1.4\n");
+ const objetos=[];
+ imagens.forEach((im,i)=>{const pag=3+i*2,img=pag+1;
+  objetos.push([pag,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "+
+   "/Resources << /XObject << /Im"+i+" "+img+" 0 R >> >> /Contents "+(img+1000)+" 0 R >>"]);
+  objetos.push([img,{stream:im.bytes,dict:"<< /Type /XObject /Subtype /Image /Width "+im.largura+
+   " /Height "+im.altura+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+
+   im.bytes.length+" >>"}]);
+  const conteudo="q 595 0 0 842 0 0 cm /Im"+i+" Do Q";
+  objetos.push([img+1000,{stream:enc.encode(conteudo),
+   dict:"<< /Length "+conteudo.length+" >>"}])});
+ objetos.unshift([2,"<< /Type /Pages /Kids ["+
+  imagens.map((_,i)=>(3+i*2)+" 0 R").join(" ")+"] /Count "+imagens.length+" >>"]);
+ objetos.unshift([1,"<< /Type /Catalog /Pages 2 0 R >>"]);
+ objetos.sort((a,b)=>a[0]-b[0]);
+ const maior=Math.max(...objetos.map(o=>o[0]));
+ objetos.forEach(([n,corpo])=>{offsets[n]=tamanho;add(n+" 0 obj\n");
+  if(typeof corpo==="string")add(corpo+"\n");
+  else{add(corpo.dict+"\nstream\n");add(corpo.stream);add("\nendstream\n")}
+  add("endobj\n")});
+ const xref=tamanho;
+ add("xref\n0 "+(maior+1)+"\n0000000000 65535 f \n");
+ for(let i=1;i<=maior;i++)add(String(offsets[i]||0).padStart(10,"0")+" 00000 n \n");
+ add("trailer\n<< /Size "+(maior+1)+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF");
+ const pdf=new Uint8Array(tamanho);let pos=0;
+ partes.forEach(b=>{pdf.set(b,pos);pos+=b.length});return pdf}
+function gerarPdfBlob(){const d=dadosRelatorioPdf();
+ const imagens=paginasPdf(d).map(c=>{const b64=c.toDataURL("image/jpeg",0.92).split(",")[1];
+  const bin=atob(b64),bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return{bytes,largura:c.width,altura:c.height}});
+ const nome="relatorio-producao-"+(d.de===d.ate?d.de:d.de+"_a_"+d.ate)+".pdf";
+ return{blob:new Blob([montarPdfDeJpegs(imagens)],{type:"application/pdf"}),nome}}
+function baixarPdf(){try{const{blob,nome}=gerarPdfBlob();const a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);a.download=nome;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast("PDF gerado: "+nome)}
+ catch(e){console.warn(e);toast("Não foi possível gerar o PDF neste aparelho.")}}
+async function compartilharPdf(){try{const{blob,nome}=gerarPdfBlob();
+  const arquivo=new File([blob],nome,{type:"application/pdf"});
+  if(navigator.canShare&&navigator.canShare({files:[arquivo]})){
+   await navigator.share({title:"Relatório de produção",files:[arquivo]});return}
+  baixarPdf();toast("Compartilhamento de arquivo não disponível; PDF baixado.")}
+ catch(e){if(e.name!=="AbortError"){console.warn(e);
+  toast("Não foi possível compartilhar o PDF; tente Baixar PDF.")}}}
 /* Sincronização Apps Script */
 function atualizarStatusSync(){$("avisoLocal").classList.toggle("oculto",!!config.apiUrl);
  $("syncStatus").textContent=config.apiUrl?"Sincronização configurada · PIN da equipe neste aparelho":"Modo local/demo · não está sincronizando (configure na aba Config)"}
@@ -487,7 +694,7 @@ async function testarConexao(){config.apiUrl=$("cfgUrl").value.trim();config.pin
 /* Início */
 (function init(){$("data").value=hoje();$("painelData").value=hoje();$("histData").value="";$("relDe").value=hoje();$("relAte").value=hoje();
  $("cfgUrl").value=config.apiUrl||"";$("cfgPin").value=config.pin||"";$("cfgOperador").value=config.operador||"";$("operador").value=config.operador||"";
- montarHoras();montarTeclas();preencherMaquinas();atualizarCiclos();atualizarStatusSync();renderPainel();renderHistorico();gerarRelatorio();
+ montarHoras();montarTeclas();preencherMaquinas();atualizarCiclos();atualizarStatusSync();aplicarOpcoesRelatorio();renderPainel();renderHistorico();gerarRelatorio();
  if(config.apiUrl)sincronizar(false)})();
 </script>
 <script>
