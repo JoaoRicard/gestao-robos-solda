@@ -186,7 +186,8 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px
 
 <!-- HISTÓRICO -->
 <section id="aba-historico" class="aba"><div class="card"><h2>Histórico</h2>
-  <div class="grid"><div><label>Data (vazio = todas)</label><input type="date" id="histData" onchange="renderHistorico()"></div>
+  <div class="grid"><div><label>Data inicial (vazio = todas)</label><input type="date" id="histDe" onchange="renderHistorico()"></div>
+  <div><label>Data final</label><input type="date" id="histAte" onchange="renderHistorico()"></div>
   <div><label>Máquina</label><select id="histMaquina" onchange="renderHistorico()"><option value="">Todas</option></select></div></div>
   <div id="historico" style="margin-top:12px"></div></div>
 </section>
@@ -496,8 +497,8 @@ function renderPainel(){const data=$("painelData").value||hoje(),rs=registrosDoD
  $("statusMaquinas").innerHTML=maquinas.filter(m=>m.ativo!==false).slice().sort(ordenacaoNatural).map(m=>{const mr=rs.filter(r=>r.maquinaId===m.id);
   const ult=mr.slice().sort((a,b)=>b.hora-a.hora)[0];const prod=mr.reduce((s,r)=>s+num(r.produzidas),0);
   return '<div class="item"><h3>'+esc(m.nome)+' <span class="badge">'+esc(m.tipo)+'</span></h3><p class="muted">'+(ult?"Último apontamento "+faixa(num(ult.hora),ult.data,ult.extra)+" · "+prod+" peças no dia"+(ult.totalCiclos?" · "+esc(textoCiclos(ult)):""):"Sem apontamento no dia")+"</p></div>"}).join("")||'<p class="muted">Nenhuma máquina cadastrada.</p>'}
-function renderHistorico(){const data=$("histData").value,maq=$("histMaquina").value;
- let rs=registros.filter(r=>(!data||normalizarData(r.data)===data)&&(!maq||String(r.maquinaId)===String(maq))).slice().sort((a,b)=>(normalizarData(b.data)+b.hora).localeCompare(normalizarData(a.data)+a.hora)||b.hora-a.hora);
+function renderHistorico(){const de=$("histDe").value,ate=$("histAte").value,maq=$("histMaquina").value;
+ let rs=registros.filter(r=>{const d=normalizarData(r.data);return(!de||d>=de)&&(!ate||d<=ate)&&(!maq||String(r.maquinaId)===String(maq))}).slice().sort((a,b)=>(normalizarData(b.data)+b.hora).localeCompare(normalizarData(a.data)+a.hora)||b.hora-a.hora);
  $("historico").innerHTML=rs.length?rs.map(r=>'<div class="item"><h3>'+esc(nomeMaquina(r.maquinaId))+" · "+esc(r.data)+" · "+faixa(num(r.hora),r.data,false)+(r.extra?' <span class="badge extra">hora extra</span>':"")+"</h3>"+
  "<p>Produzidas <b>"+num(r.produzidas)+"</b> · Boas <b>"+boas(r)+"</b> · Retrabalho "+num(r.retrabalho)+" · Refugo "+num(r.refugo)+(r.meta?" · Meta "+r.meta:"")+"</p>"+
  (r.peca?"<p>Peça: "+esc(r.peca)+"</p>":"")+(r.totalCiclos?"<p>Ciclos: "+esc(textoCiclos(r))+"</p>":"")+
@@ -754,7 +755,7 @@ async function testarConexao(){config.apiUrl=$("cfgUrl").value.trim();config.pin
  const d=await chamarApi({acao:"ping"});
  $("configMsg").innerHTML=d&&d.ok?'<div class="sucesso">Conexão OK e PIN aceito.</div>':'<div class="aviso">Falha: '+esc(d&&d.erro?d.erro:"sem resposta")+"</div>"}
 /* Início */
-(function init(){$("data").value=hoje();$("painelData").value=hoje();$("histData").value="";$("relDe").value=hoje();$("relAte").value=hoje();
+(function init(){$("data").value=hoje();$("painelData").value=hoje();$("histDe").value=hoje();$("histAte").value=hoje();$("relDe").value=hoje();$("relAte").value=hoje();
  $("cfgUrl").value=config.apiUrl||"";$("cfgPin").value=config.pin||"";$("cfgOperador").value=config.operador||"";$("operador").value=config.operador||"";
  montarHoras();montarTeclas();preencherMaquinas();atualizarCiclos();atualizarStatusSync();aplicarOpcoesRelatorio();renderPainel();renderHistorico();gerarRelatorio();
  if(config.apiUrl)sincronizar(false)})();
