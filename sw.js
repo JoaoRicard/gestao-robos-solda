@@ -2,7 +2,7 @@
 // Só cuida dos arquivos do próprio aplicativo (mesma origem, GET).
 // As chamadas de sincronização para o Apps Script (outra origem, POST)
 // passam direto, sem cache.
-const CACHE = "robos-solda-v1";
+const CACHE = "robos-solda-v2";
 const ARQUIVOS = [
   "./",
   "./index.html",

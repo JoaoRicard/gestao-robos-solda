@@ -66,6 +66,13 @@ pre{white-space:pre-wrap;background:#f6f9fc;border:1px solid var(--borda);border
 @media(max-width:560px){.checks{grid-template-columns:1fr}}
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid var(--borda);padding:8px;text-align:left}
 .toast{position:fixed;left:12px;right:12px;bottom:76px;background:#102a43;color:#fff;padding:13px;border-radius:12px;z-index:50;display:none;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.manual summary{cursor:pointer;font-size:17px;font-weight:700;list-style:none}
+.manual summary::-webkit-details-marker{display:none}
+.manual summary::before{content:"▶ "}
+.manual[open] summary::before{content:"▼ "}
+.manual ol{padding-left:22px;line-height:1.55;font-size:14px}
+.manual li{margin-bottom:12px}
+.manual ul{padding-left:20px;margin:6px 0}
 </style>
 </head>
 <body>
@@ -182,6 +189,109 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px
     <div class="linha"><button class="primario" onclick="compartilharPdf()">Compartilhar PDF com gráfico</button><button onclick="baixarPdf()">Baixar PDF</button></div>
     <p class="muted">Gráfico do PDF: no período Dia, barras por hora; até 31 dias, barras por dia; períodos maiores, barras por semana (W1–W5) ou por mês. O PDF respeita período, máquina, tipo e as caixas “O que compartilhar” acima.</p>
   </div>
+  <details class="card manual"><summary>Como usar — passo a passo</summary>
+    <p class="muted">Manual de instruções do aplicativo <b>Gestão de Máquinas e Robôs de Solda</b> — Limer Stamp. Segunda a quinta: 6h às 15h30 · Sexta: 6h às 15h · Almoço: 11h30 às 12h30 · Sábado e domingo: descanso (hora extra quando houver).</p>
+    <ol>
+      <li><b>O que é o aplicativo.</b> É o aplicativo da equipe para apontar, hora a hora, a produção dos robôs e máquinas de solda: peças produzidas, meta, retrabalho, refugo e paradas com o motivo. Cada apontamento salvo é enviado para uma planilha central, e o líder acompanha tudo pelo painel. Funciona direto no navegador, sem baixar de loja de aplicativos, e pode ser instalado com ícone na tela inicial ou na área de trabalho. Na parte de baixo ficam as cinco abas:
+        <ul>
+          <li><b>Apontar</b> — lançar a produção de cada hora, com as calculadoras de apoio.</li>
+          <li><b>Painel</b> — visão do líder: totais do dia, alertas, produção e eficiência por hora, eficiência do mês e das semanas, paradas e status das máquinas. Também é onde se compartilha o relatório.</li>
+          <li><b>Histórico</b> — consultar os apontamentos já lançados, corrigir (editar) ou excluir.</li>
+          <li><b>Máquinas</b> — cadastrar os robôs e máquinas que aparecem na lista de apontamento.</li>
+          <li><b>Config</b> — configurar a sincronização com a planilha central (URL, PIN e seu nome).</li>
+        </ul>
+        No topo aparece o estado da sincronização. Se aparecer aviso de modo local/demo, os dados estão ficando só naquele aparelho e não estão chegando ao líder — configure a aba <b>Config</b> antes de apontar.</li>
+      <li><b>Instalar o ícone no celular ou no computador.</b> A instalação é opcional, mas deixa o acesso rápido, com o ícone <b>RS</b> e o nome <b>Robôs Solda</b>. A tela abre sem internet depois de instalado; a sincronização precisa de internet.
+        <ul>
+          <li><b>Android (Chrome):</b> abra o endereço do aplicativo no Chrome, toque nos três pontinhos, toque em <b>Instalar aplicativo</b> ou <b>Adicionar à tela inicial</b> e confirme em <b>Instalar</b>.</li>
+          <li><b>iPhone (Safari):</b> abra o endereço no Safari, toque em <b>Compartilhar</b>, depois em <b>Adicionar à Tela de Início</b> e confirme.</li>
+          <li><b>Computador (Chrome):</b> abra o endereço no Chrome, clique no ícone de instalar na barra de endereço ou no menu de três pontinhos → <b>Instalar Robôs Solda</b> (em algumas versões: <b>Salvar e compartilhar → Criar atalho</b>) e confirme.</li>
+        </ul></li>
+      <li><b>Configurar a sincronização (primeiro acesso).</b> Sem essa configuração, o aplicativo trabalha em modo local/demo e nada é enviado ao líder. Faça uma única vez em cada aparelho:
+        <ul>
+          <li>Toque na aba <b>Config</b>.</li>
+          <li>No campo <b>URL do Apps Script (Web App)</b>, cole o endereço de sincronização da equipe (peça ao responsável; ele não está neste manual).</li>
+          <li>No campo <b>PIN da equipe</b>, digite o PIN combinado com a equipe (peça ao responsável; ele não está neste manual).</li>
+          <li>No campo <b>Seu nome (operador padrão)</b>, escreva o seu nome. Ele já vem preenchido nos apontamentos.</li>
+          <li>Toque em <b>Testar conexão</b>. Deve aparecer <b>“Conexão OK e PIN aceito”</b>.</li>
+          <li>Toque em <b>Salvar e sincronizar</b>.</li>
+        </ul>
+        <b>Segurança:</b> a URL e o PIN ficam salvos só no seu aparelho. Não passe o link nem o PIN para fora da equipe e não anote o PIN em lugar público.</li>
+      <li><b>Cadastrar robôs e máquinas.</b> Antes do primeiro apontamento, os robôs e máquinas precisam estar cadastrados, pois são eles que aparecem na lista da aba <b>Apontar</b>. O cadastro é compartilhado: o que um aparelho cadastra aparece para toda a equipe após sincronizar. Normalmente é feito uma única vez.
+        <ul>
+          <li><b>Faixa de robôs:</b> na aba <b>Máquinas</b>, informe <b>Do Robô nº</b> e <b>Até o Robô nº</b> (a faixa é livre, por exemplo de 1 até 8), escolha o <b>Tipo</b> (Motoman, MIG ou TIG automático) e toque em <b>Cadastrar faixa de robôs</b>.</li>
+          <li><b>Máquina avulsa:</b> em <b>Cadastrar máquina avulsa</b>, escreva o <b>Nome</b>, escolha o <b>Tipo</b> e toque em <b>Cadastrar</b>.</li>
+          <li><b>Desativar ou reativar:</b> na lista <b>Cadastradas</b>, cada máquina tem o botão <b>Desativar</b>. Desativada, ela some da lista de apontamento, mas o histórico continua guardado. Para voltar, toque em <b>Reativar</b>.</li>
+        </ul>
+        Confira a lista antes de cadastrar de novo, para não duplicar robôs com o mesmo nome.</li>
+      <li><b>Apontar a produção.</b> O apontamento é feito hora a hora, na aba <b>Apontar</b>:
+        <ul>
+          <li>Confira a <b>Data</b> (já vem a de hoje) e o <b>Operador / colaborador</b> (já vem o seu nome; troque se estiver apontando por outra pessoa).</li>
+          <li>Selecione o <b>Robô / máquina</b>.</li>
+          <li>Toque na <b>faixa de hora</b>. As faixas já vêm ajustadas pelo dia da semana. Se o trabalho passou do fim do turno, use as faixas de <b>Hora extra</b>. Segunda a quinta: 6h às 15h30 (última faixa normal 15h–15h30; hora extra a partir das 15h30). Sexta: 6h às 15h (última faixa 14h–15h; hora extra a partir das 15h). Sábado e domingo: descanso — se houver trabalho, todas as faixas entram como hora extra.</li>
+          <li>O <b>almoço é das 11h30 às 12h30</b>: aparecem as meias horas <b>11h–11h30</b> e <b>12h30–13h</b>. Nelas, informe a <b>meta combinada para meia hora</b> com o líder; o aplicativo não calcula a meta proporcional sozinho.</li>
+          <li>Preencha <b>Peça</b> (código, por exemplo quando os dois lados produzem códigos diferentes), <b>Meta da hora</b> e <b>Produzidas</b> (total da hora, incluindo retrabalho e refugo).</li>
+          <li>Informe <b>Retrabalho</b> e <b>Refugo</b>, se houver; senão, deixe zero. As <b>peças boas</b> são calculadas automaticamente: produzidas menos retrabalho menos refugo.</li>
+          <li>Se houve parada, informe os <b>minutos de parada</b> e o <b>motivo</b> (troca de dispositivo, ajuste/programação, falta de peça, manutenção, qualidade/inspeção, troca de colaborador ou outro). Sem parada, deixe zero e “Sem parada”.</li>
+          <li>Escreva uma <b>Observação</b> se algo importante aconteceu naquela hora.</li>
+          <li>Toque em <b>Salvar apontamento</b>. A mensagem <b>“Apontamento salvo e sincronizado”</b> confirma que já chegou à planilha central.</li>
+        </ul>
+        Errou um lançamento? Não lance outro por cima: corrija no <b>Histórico → Editar</b>. O botão <b>Limpar</b> só apaga o que está digitado na tela, sem salvar. Se ao salvar disser que ficou <b>só neste aparelho (sem sincronizar)</b>, confira a internet e a aba <b>Config</b> e avise o responsável.</li>
+      <li><b>Calculadoras: cálculo simples, peças e ciclos.</b> Logo abaixo do formulário fica o cartão <b>Calculadora</b>, com <b>Cálculo simples</b> e <b>Peças e ciclos</b>. As duas jogam o resultado direto no campo <b>Produzidas</b>.
+        <ul>
+          <li><b>Cálculo simples:</b> calculadora comum (soma, subtração, multiplicação, divisão, porcentagem e vírgula decimal). Faça a conta e toque em <b>Usar resultado em Produzidas</b>.</li>
+          <li><b>Peças e ciclos (dois lados/portas):</b> toque em <b>Peças e ciclos</b>; em <b>Nomes dos lados</b>, escolha <b>Lado A / Lado B</b> ou <b>Porta 1 / Porta 2</b>; em <b>Peças por ciclo em cada lado</b>, escolha 1, 3, 8 ou outro valor (no dispositivo de 16 peças no total, são 8 por lado); confira os <b>códigos</b> de cada lado (por exemplo PFX107 e PFX108); informe os <b>ciclos</b> de cada lado, digitando ou usando <b>+1 ciclo</b> e <b>−1</b>. Toque em <b>Usar em Produzidas</b>: o total entra no campo e os ciclos ficam gravados junto com o apontamento. Exemplo: 3 peças por ciclo em cada porta, Lado A = 2 ciclos (6 peças) e Lado B = 2 ciclos (6 peças) — <b>total de 12 peças</b> em 4 ciclos.</li>
+          <li><b>Só sabe o total?</b> Digite no campo <b>“Ou informe o total de peças”</b> e toque em <b>Dividir total</b>: o aplicativo divide entre os dois lados (por exemplo, 100 vira 50 + 50).</li>
+        </ul></li>
+      <li><b>Histórico: consultar, editar e excluir.</b> Na aba <b>Histórico</b> ficam todos os apontamentos. Use os filtros de <b>Data</b> e <b>Máquina</b>. Cada registro mostra máquina, data, faixa de hora (com marca de hora extra), produzidas, peças boas, retrabalho, refugo, meta, peça, ciclos, parada e operador.
+        <ul>
+          <li><b>Editar:</b> toque em <b>Editar</b> no registro; o formulário da aba <b>Apontar</b> abre preenchido. Corrija e toque em <b>Salvar apontamento</b> — o registro é atualizado, sem duplicar.</li>
+          <li><b>Excluir:</b> toque em <b>Excluir</b> e confirme. Use para lançamento por engano ou apontamento de teste. A exclusão vale para toda a equipe, então confira antes.</li>
+        </ul></li>
+      <li><b>Painel do líder.</b> A aba <b>Painel</b> mostra a visão geral do dia. Escolha a <b>Data</b> e toque em <b>Atualizar / sincronizar</b> para buscar os dados mais recentes da planilha central:
+        <ul>
+          <li><b>Totais do dia</b> — peças produzidas e boas, retrabalho, refugo, minutos de parada e produção em hora extra.</li>
+          <li><b>Alertas</b> — avisos do dia, como horas abaixo da meta ou paradas longas. Sem problema, aparece “Sem alertas no dia”.</li>
+          <li><b>Produção por hora</b> — barras com o total de cada faixa, a meta total da hora e o selo de eficiência, marcando as horas extras.</li>
+          <li><b>Eficiência do mês e das semanas</b> — programado, realizado e eficiência por semana (W1 a W5) e no mês, com os destaques “Eficiência da semana” e “Eficiência do mês”.</li>
+          <li><b>Paradas por motivo</b> — minutos parados somados por motivo.</li>
+          <li><b>Status das máquinas</b> — para cada robô/máquina: último apontamento do dia, peças no dia e ciclos, ou “Sem apontamento no dia”.</li>
+        </ul>
+        A eficiência compara o <b>realizado</b> (produzidas) com o <b>programado</b> (soma das metas): realizado ÷ programado. Faixas: <b>acima de 85%</b> (verde), <b>de 80% a 85%</b> (amarela), <b>abaixo de 80%</b> (vermelha). Hora sem meta aparece como <b>“sem meta”</b>. As semanas são <b>W1</b> = dias 1 a 7, <b>W2</b> = 8 a 14, <b>W3</b> = 15 a 21, <b>W4</b> = 22 a 28 e <b>W5</b> = 29 até o fim do mês. A senha própria do líder, que vai restringir o <b>Painel</b> e a aba <b>Máquinas</b>, ainda será implantada; por enquanto, use as caixas “O que compartilhar” ao enviar relatório para quem não deve ver dados sensíveis.</li>
+      <li><b>Compartilhar o relatório de produção.</b> No fim da aba <b>Painel</b> fica o cartão <b>Compartilhar relatório de produção</b>:
+        <ul>
+          <li>Escolha o <b>Período</b>: Dia, 7 dias, 30 dias ou Personalizado (datas <b>De</b> e <b>Até</b>).</li>
+          <li>Escolha a <b>Máquina / robô</b>, ou deixe <b>Todas</b>.</li>
+          <li>Escolha o <b>Tipo</b>: <b>Resumo</b> (totais, programado e eficiência) ou <b>Detalhado hora a hora</b> (cada lançamento, com ciclos, paradas e operador).</li>
+          <li>Em <b>“O que compartilhar”</b>, marque ou desmarque o que pode ir no relatório: <b>eficiência e programado (meta)</b>, <b>retrabalho e refugo</b> (desmarcando, somem também as “peças boas”), <b>paradas</b>, <b>hora extra</b> (some também a marca “(hora extra)”), <b>detalhamento por máquina</b> e, no detalhado/CSV, <b>ciclos</b>, <b>operador</b> e <b>observações</b>. A escolha vale para prévia, texto/WhatsApp, CSV e PDF, e fica lembrada no aparelho.</li>
+          <li>Confira a <b>Prévia</b>: é exatamente o texto que será enviado.</li>
+          <li>Envie: <b>Compartilhar</b> abre as opções do aparelho (WhatsApp e outros); <b>Copiar texto (WhatsApp)</b> copia para colar; <b>Compartilhar CSV</b> ou <b>Baixar CSV</b> gera a planilha do período (Excel ou Google Planilhas); <b>Compartilhar PDF com gráfico</b> ou <b>Baixar PDF</b> gera o PDF em A4 com gráfico de realizado contra programado — barras por hora no período Dia, por dia até 31 dias, por semana (W1 a W5) em período maior/mês e por mês acima de três meses. Se o aparelho não suportar compartilhar o arquivo, o PDF é baixado para você anexar. O texto do PDF não é selecionável; para copiar, use <b>Copiar texto (WhatsApp)</b> ou o <b>CSV</b>.</li>
+        </ul>
+        Antes de compartilhar, toque em <b>Atualizar / sincronizar</b> no topo do painel e confira a prévia com as caixas desmarcadas antes de enviar para fora da equipe.</li>
+      <li><b>Problemas comuns.</b>
+        <ul>
+          <li><b>Aviso de modo local/demo:</b> a sincronização ainda não foi configurada neste aparelho. Configure a aba <b>Config</b> antes de apontar.</li>
+          <li><b>“Falha ao sincronizar. Confira URL/PIN”:</b> confira se a URL foi colada inteira, se o PIN está certo e se há internet. Depois toque em <b>Testar conexão</b> na aba <b>Config</b>.</li>
+          <li><b>PIN incorreto mesmo digitando certo:</b> o PIN pode ter sido trocado. Peça o PIN atual da equipe e atualize na aba <b>Config</b>.</li>
+          <li><b>O robô não aparece na lista:</b> cadastre na aba <b>Máquinas</b> ou reative, se estiver desativado.</li>
+          <li><b>O painel não mostra um apontamento:</b> toque em <b>Atualizar / sincronizar</b> e confira a data. Se mesmo assim não aparecer, o aparelho de quem apontou pode não ter sincronizado.</li>
+          <li><b>Lancei na hora ou no robô errado:</b> corrija pelo <b>Histórico → Editar</b>, sem lançar outro por cima.</li>
+          <li><b>A eficiência mostra “sem meta”:</b> a meta da faixa não foi informada. Corrija pelo <b>Histórico → Editar</b>, preenchendo a <b>Meta da hora</b> (nas meias horas, a meta combinada).</li>
+          <li><b>Trabalhei no sábado ou domingo:</b> aponte normalmente na data do fim de semana; todas as faixas já entram como hora extra.</li>
+          <li><b>O PDF baixou em vez de abrir o WhatsApp:</b> anexe o PDF baixado na conversa, ou use <b>Copiar texto (WhatsApp)</b>.</li>
+          <li><b>O relatório foi sem eficiência / sem paradas:</b> confira as caixas <b>“O que compartilhar”</b>; o que estiver desmarcado não entra na prévia, no texto, no CSV nem no PDF.</li>
+        </ul></li>
+      <li><b>Boas práticas da equipe.</b> Aponte a cada hora, na hora certa, incluindo retrabalho, refugo e paradas com o motivo. Use a calculadora de ciclos quando o robô tiver dois lados. Confira a mensagem <b>“salvo e sincronizado”</b> ao salvar. Não compartilhe o link nem o PIN fora da equipe; se o PIN vazar, avise o responsável para trocar. Antes de enviar relatório para quem não deve ver dado sensível, desmarque <b>eficiência e programado</b> (e o que mais for sensível) e confira a prévia. Comece com um apontamento fictício de teste para conhecer o aplicativo e apague o teste no <b>Histórico</b> depois.</li>
+      <li><b>Resumo rápido do dia a dia.</b>
+        <ul>
+          <li>Abra o aplicativo pelo ícone <b>RS</b> e confira se a sincronização está configurada (sem aviso de modo local/demo).</li>
+          <li>A cada faixa de hora, aponte na aba <b>Apontar</b>: robô, faixa conforme o dia da semana, peça, meta, produzidas, retrabalho, refugo e paradas com o motivo. Nas meias horas do almoço, use a meta combinada para meia hora.</li>
+          <li>Confira a mensagem <b>“Apontamento salvo e sincronizado”</b>. Errou? Corrija no <b>Histórico → Editar</b>, sem lançar outro por cima.</li>
+          <li>O líder acompanha no <b>Painel</b>: totais, alertas, eficiência por hora, do mês e das semanas W1 a W5.</li>
+          <li>Para enviar o resultado, use <b>Compartilhar relatório de produção</b>: escolha período e máquina, ajuste as caixas <b>“O que compartilhar”</b>, confira a prévia e envie em texto, CSV ou PDF com gráfico.</li>
+        </ul></li>
+    </ol>
+  </details>
 </section>
 
 <!-- HISTÓRICO -->
