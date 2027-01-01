@@ -73,6 +73,12 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px
 .manual ol{padding-left:22px;line-height:1.55;font-size:14px}
 .manual li{margin-bottom:12px}
 .manual ul{padding-left:20px;margin:6px 0}
+.pinOverlay{position:fixed;inset:0;background:rgba(11,53,92,.72);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+.pinCaixa{background:#fff;border-radius:18px;padding:22px 18px;width:100%;max-width:360px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.pinCaixa h2{margin:0 0 6px;font-size:20px}.pinPontos{font-size:30px;letter-spacing:10px;min-height:42px;color:var(--azul);font-weight:800}
+.pinTeclas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.pinTeclas button{padding:18px 4px;font-size:24px;border-radius:14px}
+.pinMsg{min-height:22px;font-size:14px;margin-top:10px}
 </style>
 </head>
 <body>
@@ -146,11 +152,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px
 </section>
 
 <!-- PAINEL -->
-<!-- TODO (senha do líder, ainda NÃO implementada): quando a senha própria
-     do líder for implantada, ela deve restringir o Painel do líder E a
-     aba Máquinas. Colaboradores não poderão ver o painel nem cadastrar,
-     editar ou excluir máquinas. A validação deve ser fora do HTML público
-     (como o PIN da equipe no Apps Script), nunca só escondendo a tela. -->
+<!-- PIN do líder: restringe as abas Painel e Máquinas neste aparelho.
+     Só o hash SHA-256 com sal do PIN inicial fica no código (nunca o PIN
+     em texto puro); PIN trocado e e-mail de recuperação ficam no aparelho.
+     É uma barreira de acesso na tela, não segurança forte: quem tem acesso
+     ao aparelho/navegador pode contorná-la. -->
 <section id="aba-painel" class="aba">
   <div class="card"><h2>Painel do líder</h2>
     <div class="grid"><div><label>Data</label><input type="date" id="painelData" onchange="renderPainel()"></div>
@@ -188,6 +194,20 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px
     <div class="linha"><button onclick="compartilharCsv()">Compartilhar CSV</button><button onclick="baixarCsv()">Baixar CSV</button></div>
     <div class="linha"><button class="primario" onclick="compartilharPdf()">Compartilhar PDF com gráfico</button><button onclick="baixarPdf()">Baixar PDF</button></div>
     <p class="muted">Gráfico do PDF: no período Dia, barras por hora; até 31 dias, barras por dia; períodos maiores, barras por semana (W1–W5) ou por mês. O PDF respeita período, máquina, tipo e as caixas “O que compartilhar” acima.</p>
+  </div>
+  <div class="card"><h2>Área do líder — PIN e recuperação</h2>
+    <p class="muted">As abas <b>Painel</b> e <b>Máquinas</b> só abrem com o PIN do líder. O desbloqueio vale para esta sessão; ao fechar o aplicativo, o PIN é pedido de novo.</p>
+    <label>E-mail para recuperação do PIN</label>
+    <input type="email" id="liderEmail" autocomplete="email" placeholder="e-mail do líder">
+    <div class="linha"><button onclick="salvarEmailLider()">Salvar e-mail neste aparelho</button></div>
+    <p class="muted" id="liderEmailAtual"></p>
+    <h3>Trocar o PIN do líder</h3>
+    <label>PIN atual</label><input type="password" id="pinAtual" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN atual">
+    <label>Novo PIN (4 a 8 números)</label><input type="password" id="pinNovo" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Novo PIN">
+    <label>Confirmar o novo PIN</label><input type="password" id="pinNovo2" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Repita o novo PIN">
+    <div class="linha"><button class="primario" onclick="trocarPinLider()">Trocar PIN</button><button class="perigo" onclick="bloquearLider()">Bloquear Painel e Máquinas</button></div>
+    <div id="liderMsg" style="margin-top:12px"></div>
+    <p class="muted">O novo PIN vale neste aparelho. Se esquecer o PIN, a tela de desbloqueio mostra o e-mail cadastrado como referência para pedir a recuperação ao responsável.</p>
   </div>
   <details class="card manual"><summary>Como usar — passo a passo</summary>
     <p class="muted">Manual de instruções do aplicativo <b>Gestão de Máquinas e Robôs de Solda</b> — Limer Stamp. Segunda a quinta: 6h às 15h30 · Sexta: 6h às 15h · Almoço: 11h30 às 12h30 · Sábado e domingo: descanso (hora extra quando houver).</p>
@@ -257,7 +277,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px
           <li><b>Paradas por motivo</b> — minutos parados somados por motivo.</li>
           <li><b>Status das máquinas</b> — para cada robô/máquina: último apontamento do dia, peças no dia e ciclos, ou “Sem apontamento no dia”.</li>
         </ul>
-        A eficiência compara o <b>realizado</b> (produzidas) com o <b>programado</b> (soma das metas): realizado ÷ programado. Faixas: <b>acima de 85%</b> (verde), <b>de 80% a 85%</b> (amarela), <b>abaixo de 80%</b> (vermelha). Hora sem meta aparece como <b>“sem meta”</b>. As semanas são <b>W1</b> = dias 1 a 7, <b>W2</b> = 8 a 14, <b>W3</b> = 15 a 21, <b>W4</b> = 22 a 28 e <b>W5</b> = 29 até o fim do mês. A senha própria do líder, que vai restringir o <b>Painel</b> e a aba <b>Máquinas</b>, ainda será implantada; por enquanto, use as caixas “O que compartilhar” ao enviar relatório para quem não deve ver dados sensíveis.</li>
+        A eficiência compara o <b>realizado</b> (produzidas) com o <b>programado</b> (soma das metas): realizado ÷ programado. Faixas: <b>acima de 85%</b> (verde), <b>de 80% a 85%</b> (amarela), <b>abaixo de 80%</b> (vermelha). Hora sem meta aparece como <b>“sem meta”</b>. As semanas são <b>W1</b> = dias 1 a 7, <b>W2</b> = 8 a 14, <b>W3</b> = 15 a 21, <b>W4</b> = 22 a 28 e <b>W5</b> = 29 até o fim do mês. O <b>Painel</b> e a aba <b>Máquinas</b> são restritos ao líder e só abrem com o <b>PIN do líder</b> (teclado numérico na tela; o desbloqueio vale para a sessão). Na <b>Área do líder</b>, dentro do Painel, o líder cadastra o e-mail de recuperação, troca o PIN e pode bloquear as abas de novo. Ao enviar relatório para quem não deve ver dados sensíveis, use também as caixas “O que compartilhar”.</li>
       <li><b>Compartilhar o relatório de produção.</b> No fim da aba <b>Painel</b> fica o cartão <b>Compartilhar relatório de produção</b>:
         <ul>
           <li>Escolha o <b>Período</b>: Dia, 7 dias, 30 dias ou Personalizado (datas <b>De</b> e <b>Até</b>).</li>
@@ -310,6 +330,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px
 
 <!-- MÁQUINAS -->
 <section id="aba-maquinas" class="aba"><div class="card"><h2>Máquinas e robôs</h2>
+  <div class="linha" style="margin:0 0 10px"><button class="perigo" onclick="bloquearLider()">Bloquear Painel e Máquinas</button></div>
   <p class="muted">Cadastre em faixa livre, incluindo o Robô 1 e outros além de 2 a 5.</p>
   <div class="grid3">
     <div><label>Do Robô nº</label><input type="number" id="roboDe" min="1" value="1"></div>
@@ -343,6 +364,17 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px
   <button data-aba="maquinas" onclick="abrirAba('maquinas',this)">Máquinas</button>
   <button data-aba="config" onclick="abrirAba('config',this)">Config</button>
 </nav>
+<div id="pinOverlay" class="pinOverlay oculto" role="dialog" aria-modal="true" aria-labelledby="pinTitulo">
+  <div class="pinCaixa">
+    <h2 id="pinTitulo">Área do líder</h2>
+    <p class="muted">Digite o PIN para abrir o Painel e Máquinas.</p>
+    <div class="pinPontos" id="pinPontos" aria-live="polite">○○○○</div>
+    <div class="pinTeclas" id="pinTeclas"></div>
+    <div class="linha"><button class="primario" onclick="confirmarPinLider()">Entrar</button><button onclick="cancelarPinLider()">Cancelar</button></div>
+    <div class="linha"><button onclick="esqueciPinLider()">Esqueci o PIN</button></div>
+    <div class="pinMsg" id="pinMsg"></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 <script>
 "use strict";
@@ -427,7 +459,60 @@ let horaSel=null, ciclosAplicados=null, calcExpr="", calcResultado=0;
 function salvarLocal(){localStorage.setItem("grs_maquinas",JSON.stringify(maquinas));localStorage.setItem("grs_registros",JSON.stringify(registros));localStorage.setItem("grs_config",JSON.stringify(config))}
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";setTimeout(()=>t.style.display="none",3600)}
 function ordenacaoNatural(a,b){return String(a.nome||a).localeCompare(String(b.nome||b),"pt-BR",{numeric:true,sensitivity:"base"})}
-function abrirAba(nome,btn){document.querySelectorAll(".aba").forEach(e=>e.classList.remove("ativa"));$("aba-"+nome).classList.add("ativa");document.querySelectorAll("nav button").forEach(e=>e.classList.remove("ativo"));if(btn)btn.classList.add("ativo");if(nome==="painel"){renderPainel();gerarRelatorio()}if(nome==="historico")renderHistorico();if(nome==="maquinas")renderMaquinas();window.scrollTo({top:0})}
+
+/* PIN do líder (Painel e Máquinas). Só o hash SHA-256 com sal do PIN
+   inicial fica no código; PIN trocado e e-mail ficam neste aparelho. */
+const LIDER_SAL="3e880f3b33a66878a8ef3309e6a4a04a";
+const LIDER_HASH_INICIAL="183c5aa8ca332a5626929e3b66ca6543f6322106ce9bfb72bd126c64c38bb1ba";
+let pinDigitado="",abaPendenteLider=null;
+async function hashPinLider(pin){
+ const dados=new TextEncoder().encode(LIDER_SAL+":"+pin);
+ const buf=await crypto.subtle.digest("SHA-256",dados);
+ return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("")}
+function hashPinGuardado(){return localStorage.getItem("grs_lider_pin_hash")||LIDER_HASH_INICIAL}
+function liderDesbloqueado(){return sessionStorage.getItem("grs_lider_ok")==="1"}
+function atualizarPontosPin(){$("pinPontos").textContent=pinDigitado?"●".repeat(pinDigitado.length):"○○○○"}
+function montarTeclasPin(){const el=$("pinTeclas");if(!el||el.children.length)return;
+ ["1","2","3","4","5","6","7","8","9","Limpar","0","⌫"].forEach(t=>{const b=document.createElement("button");
+  b.type="button";b.textContent=t;b.setAttribute("aria-label",t==="⌫"?"Apagar último número":t);
+  b.onclick=()=>{if(t==="Limpar")pinDigitado="";else if(t==="⌫")pinDigitado=pinDigitado.slice(0,-1);
+   else if(pinDigitado.length<8)pinDigitado+=t;atualizarPontosPin()};el.appendChild(b)})}
+function pedirPinLider(aba){abaPendenteLider=aba;pinDigitado="";$("pinMsg").innerHTML="";
+ montarTeclasPin();atualizarPontosPin();$("pinOverlay").classList.remove("oculto")}
+function fecharPinLider(){pinDigitado="";abaPendenteLider=null;$("pinOverlay").classList.add("oculto")}
+function cancelarPinLider(){fecharPinLider()}
+async function confirmarPinLider(){
+ if(pinDigitado.length<4){$("pinMsg").innerHTML='<span style="color:var(--erro)">Digite o PIN completo.</span>';return}
+ let ok=false;try{ok=(await hashPinLider(pinDigitado))===hashPinGuardado()}catch(_){}
+ if(!ok){pinDigitado="";atualizarPontosPin();
+  $("pinMsg").innerHTML='<span style="color:var(--erro)">PIN incorreto. Tente de novo.</span>';return}
+ sessionStorage.setItem("grs_lider_ok","1");const aba=abaPendenteLider||"painel";fecharPinLider();
+ const btn=document.querySelector('nav button[data-aba="'+aba+'"]');abrirAba(aba,btn);toast("Área do líder desbloqueada nesta sessão.")}
+function esqueciPinLider(){const email=(localStorage.getItem("grs_lider_email")||"").trim();
+ $("pinMsg").innerHTML=email
+  ?"E-mail de recuperação cadastrado neste aparelho: <b>"+esc(email)+"</b>. Peça a recuperação ao responsável."
+  :"Nenhum e-mail de recuperação cadastrado neste aparelho. Fale com o responsável pelo aplicativo."}
+function bloquearLider(){sessionStorage.removeItem("grs_lider_ok");
+ const btn=document.querySelector('nav button[data-aba="apontar"]');abrirAba("apontar",btn);
+ toast("Painel e Máquinas bloqueados. O PIN será pedido de novo.")}
+function mostrarEmailLider(){const email=(localStorage.getItem("grs_lider_email")||"").trim();
+ if($("liderEmail"))$("liderEmail").value=email;
+ if($("liderEmailAtual"))$("liderEmailAtual").textContent=email?"E-mail cadastrado neste aparelho: "+email:"Nenhum e-mail de recuperação cadastrado neste aparelho."}
+function salvarEmailLider(){const email=$("liderEmail").value.trim();
+ if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+  $("liderMsg").innerHTML='<div class="aviso">Confira o e-mail digitado.</div>';return}
+ if(email)localStorage.setItem("grs_lider_email",email);else localStorage.removeItem("grs_lider_email");
+ mostrarEmailLider();$("liderMsg").innerHTML='<div class="sucesso">E-mail de recuperação salvo neste aparelho.</div>'}
+async function trocarPinLider(){const atual=$("pinAtual").value.trim(),novo=$("pinNovo").value.trim(),novo2=$("pinNovo2").value.trim();
+ const erro=m=>{$("liderMsg").innerHTML='<div class="aviso">'+m+"</div>"};
+ if(!/^\d{4,8}$/.test(novo))return erro("O novo PIN deve ter de 4 a 8 números.");
+ if(novo!==novo2)return erro("A confirmação não confere com o novo PIN.");
+ let ok=false;try{ok=(await hashPinLider(atual))===hashPinGuardado()}catch(_){}
+ if(!ok)return erro("PIN atual incorreto. O PIN não foi trocado.");
+ try{localStorage.setItem("grs_lider_pin_hash",await hashPinLider(novo))}catch(_){return erro("Não foi possível trocar o PIN neste navegador.")}
+ $("pinAtual").value="";$("pinNovo").value="";$("pinNovo2").value="";
+ $("liderMsg").innerHTML='<div class="sucesso">PIN trocado neste aparelho. Use o novo PIN no próximo desbloqueio.</div>'}
+function abrirAba(nome,btn){if((nome==="painel"||nome==="maquinas")&&!liderDesbloqueado()){pedirPinLider(nome);return}document.querySelectorAll(".aba").forEach(e=>e.classList.remove("ativa"));$("aba-"+nome).classList.add("ativa");document.querySelectorAll("nav button").forEach(e=>e.classList.remove("ativo"));if(btn)btn.classList.add("ativo");if(nome==="painel"){renderPainel();gerarRelatorio()}if(nome==="historico")renderHistorico();if(nome==="maquinas")renderMaquinas();window.scrollTo({top:0})}
 function montarHoras(){const data=$("data").value||hoje(),dow=diaSemana(data),fx=faixasDoDia(data);
  const n=$("horasNormal"),e=$("horasExtra");n.innerHTML="";e.innerHTML="";
  const fim=fimTurno(data),fds=dow===0||dow===6,antigo=normalizarData(data)<INICIO_NOVO_HORARIO;
@@ -875,7 +960,7 @@ async function testarConexao(){config.apiUrl=$("cfgUrl").value.trim();config.pin
 /* Início */
 (function init(){$("data").value=hoje();$("painelData").value=hoje();$("histDe").value=hoje();$("histAte").value=hoje();$("relDe").value=hoje();$("relAte").value=hoje();
  $("cfgUrl").value=config.apiUrl||"";$("cfgPin").value=config.pin||"";$("cfgOperador").value=config.operador||"";$("operador").value=config.operador||"";
- montarHoras();montarTeclas();preencherMaquinas();atualizarCiclos();atualizarStatusSync();aplicarOpcoesRelatorio();renderPainel();renderHistorico();gerarRelatorio();
+ montarHoras();montarTeclas();mostrarEmailLider();preencherMaquinas();atualizarCiclos();atualizarStatusSync();aplicarOpcoesRelatorio();renderPainel();renderHistorico();gerarRelatorio();
  if(config.apiUrl)sincronizar(false)})();
 </script>
 <script>
